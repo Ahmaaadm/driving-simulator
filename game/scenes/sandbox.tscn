@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://byx6lgw5lviib"]
 
 [ext_resource type="Shader" uid="uid://bcs8r2vflatsl" path="res://materials/grid.gdshader" id="1_grid"]
+[ext_resource type="PackedScene" path="res://cars/box_car.tscn" id="2_car"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
 sky_horizon_color = Color(0.66, 0.72, 0.8, 1)
@@ -76,7 +77,7 @@ radius = 0.15
 environment = SubResource("Environment_main")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=173203728]
-transform = Transform3D(0.8678192, -0.37977985, 0.32040146, 0, 0.64482653, 0.76432896, -0.4968801, -0.6632993, 0.55959284, -0.54383945, 0, 0)
+transform = Transform3D(0.8678192, -0.37977985, 0.32040146, 0, 0.64482653, 0.76432896, -0.4968801, -0.6632993, 0.55959284, 2.184657, 9.398378, 1.2423499)
 shadow_enabled = true
 directional_shadow_max_distance = 200.0
 
@@ -89,9 +90,6 @@ mesh = SubResource("PlaneMesh_ground")
 [node name="Collision" type="CollisionShape3D" parent="Ground" unique_id=1679893394]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 shape = SubResource("BoxShape3D_ground")
-
-[node name="SpawnPoint" type="Marker3D" parent="." unique_id=1372120567]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 
 [node name="Obstacles" type="Node3D" parent="." unique_id=721055075]
 
@@ -222,5 +220,21 @@ shape = SubResource("CylinderShape3D_post")
 
 [node name="FreeCamera" type="FreeCamera" parent="." unique_id=1771819595]
 transform = Transform3D(1, 0, 0, 0, 0.9689124, 0.24740396, 0, -0.24740396, 0.9689124, 0, 4, 10)
+far = 3000.0
+
+[node name="BoxCar" parent="." instance=ExtResource("2_car")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.3, 0)
+
+[node name="ChaseCamera" type="ChaseCamera" parent="." node_paths=PackedStringArray("target")]
+target = NodePath("../BoxCar")
 current = true
 far = 3000.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="DebugHud" type="DebugHud" parent="HUD" node_paths=PackedStringArray("car")]
+offset_left = 16.0
+offset_top = 12.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+car = NodePath("../../BoxCar")

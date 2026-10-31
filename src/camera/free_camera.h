@@ -3,7 +3,7 @@
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 
-// Debug fly camera for the Sandbox scene.
+// Debug fly camera for the Sandbox scene. The toggle_camera action (V) switches it on and off.
 // Hold right mouse to look, WASD to move, Q/E down/up, Shift = fast, mouse wheel = change speed.
 class FreeCamera : public godot::Camera3D {
 	GDCLASS(FreeCamera, godot::Camera3D)

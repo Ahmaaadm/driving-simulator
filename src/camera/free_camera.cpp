@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/math.hpp>
 
 using namespace godot;
@@ -19,6 +20,29 @@ void FreeCamera::_ready() {
 
 void FreeCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
 	Input *input = Input::get_singleton();
+
+	if (p_event->is_action_pressed("toggle_camera")) {
+		if (is_current()) {
+			looking = false;
+			input->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
+			clear_current(true); // hands the view back to the other camera
+		} else {
+			// Start flying from wherever the active camera is.
+			const Camera3D *active = get_viewport()->get_camera_3d();
+			if (active) {
+				set_global_transform(active->get_global_transform());
+				const Vector3 rotation = get_rotation_degrees();
+				pitch = rotation.x;
+				yaw = rotation.y;
+				set_rotation_degrees(Vector3(pitch, yaw, 0.0));
+			}
+			make_current();
+		}
+		return;
+	}
+	if (!is_current()) {
+		return;
+	}
 
 	const Ref<InputEventMouseButton> button = p_event;
 	if (button.is_valid()) {
@@ -49,6 +73,9 @@ void FreeCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
 }
 
 void FreeCamera::_process(double p_delta) {
+	if (!is_current()) {
+		return;
+	}
 	Input *input = Input::get_singleton();
 
 	// Godot's forward is -Z.
