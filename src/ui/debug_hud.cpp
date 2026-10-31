@@ -1,5 +1,6 @@
 #include "ui/debug_hud.h"
 
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/vehicle_wheel3d.hpp>
 #include <godot_cpp/core/math.hpp>
 
@@ -7,26 +8,53 @@
 
 using namespace godot;
 
+namespace {
+constexpr double GRAVITY = 9.81;
+
+String assist_state(bool p_enabled, bool p_active) {
+	if (!p_enabled) {
+		return "off";
+	}
+	return p_active ? "ACTIVE" : "on";
+}
+} // namespace
+
 void DebugHud::_process(double p_delta) {
 	if (!car) {
 		set_text("DebugHud: no car assigned");
 		return;
 	}
 
-	String text = vformat("%d km/h%s\n", int(Math::round(car->get_speed_kmh())), car->is_in_reverse() ? "  [R]" : "");
-	text += vformat("throttle %.2f   brake %.2f   steer %.2f\n\n", car->get_throttle(), car->get_brake(), car->get_steer());
+	const Basis basis = car->get_global_basis();
+	const Vector3 acceleration = car->get_local_acceleration() / GRAVITY; // +X left, +Z forward
+	const double yaw_rate = Math::rad_to_deg(car->get_angular_velocity().dot(basis.get_column(1)));
+	const double roll = Math::rad_to_deg(Math::asin(Math::clamp(double(basis.get_column(0).y), -1.0, 1.0)));
+	const double pitch = Math::rad_to_deg(Math::asin(Math::clamp(double(basis.get_column(2).y), -1.0, 1.0)));
 
-	// skidinfo is 1.0 with full grip and drops below 1.0 while the tyre slides.
-	for (int i = 0; i < car->get_child_count(); i++) {
-		const VehicleWheel3D *wheel = Object::cast_to<VehicleWheel3D>(car->get_child(i));
-		if (!wheel) {
-			continue;
-		}
-		text += vformat("%s   %s   grip %.2f   %d rpm\n", wheel->get_name(), wheel->is_in_contact() ? "ground" : "AIR   ",
-				wheel->get_skidinfo(), int(wheel->get_rpm()));
+	String text = vformat("%d km/h%s   %d fps\n", int(Math::round(car->get_speed_kmh())), car->is_in_reverse() ? "  [R]" : "",
+			int(Engine::get_singleton()->get_frames_per_second()));
+	text += vformat("throttle %.2f   brake %.2f   steer %.2f\n", car->get_throttle(), car->get_brake(), car->get_steer());
+	text += vformat("[1] ABS %s   [2] TC %s   [3] ESC %s\n",
+			assist_state(car->get_abs_enabled(), car->is_abs_active()),
+			assist_state(car->get_tc_enabled(), car->is_tc_active()),
+			assist_state(car->get_esc_enabled(), car->is_esc_active()));
+	// Positive lateral = pushed toward the left (turning left); positive yaw = rotating left.
+	text += vformat(String::utf8("g lateral %+.2f   long %+.2f   yaw %+.0f °/s   body slip %+.1f°\n"),
+			acceleration.x, acceleration.z, yaw_rate, car->get_body_slip_angle());
+	text += vformat(String::utf8("roll %+.1f°   pitch %+.1f°\n\n"), roll, pitch);
+
+	// grip is 1.00 with full grip and drops below 1.00 while the tyre slides.
+	// slip = angle between where the wheel points and where it travels (cornering tyres need a few degrees).
+	text += "wheel  contact  grip   slip    susp     load    drive   brake\n";
+	for (int i = 0; i < car->get_wheel_count(); i++) {
+		const VehicleWheel3D *wheel = car->get_wheel(i);
+		text += vformat(String::utf8("%s   %s   %.2f   %+5.1f°   %4.1f cm   %5d N   %5d N   %5d N\n"), wheel->get_name(),
+				wheel->is_in_contact() ? "ground" : "AIR   ", wheel->get_skidinfo(), car->get_wheel_slip_angle(i),
+				car->get_wheel_compression(i) * 100.0, int(car->get_wheel_load(i)),
+				int(car->get_wheel_drive_force(i)), int(car->get_wheel_brake_force(i)));
 	}
 
-	text += "\nW/S throttle/brake   A/D steer   Space handbrake   R reset   T start   V fly camera";
+	text += "\nW/S throttle/brake   A/D steer   Space handbrake   R reset   T start   V fly camera   F3 3D gizmos\nClick: mouse look   Esc: release mouse";
 	set_text(text);
 }
 

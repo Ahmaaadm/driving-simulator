@@ -39,4 +39,21 @@ Then open the project: `godot -e --path game`, or run it directly with `godot --
 Driving: **W/S** throttle/brake (hold S when stopped to reverse) · **A/D** steer · **Space** handbrake · **R** reset upright · **T** back to start.
 Gamepad: RT/LT throttle/brake, left stick steer, A handbrake, Y reset.
 
+Mouse look (chase camera): **click** in the game to capture the mouse and move it to orbit around the car; **Esc** releases it. While driving, the view swings back behind the car after 1.5 s without mouse movement.
+
+Assists: **1** ABS · **2** traction control · **3** stability control (ESC). **F3** toggles the 3D debug gizmos:
+
+| Gizmo | Meaning |
+|---|---|
+| Vertical line on each tyre | Load on that wheel; green = gripping, red = sliding |
+| Blue → orange line, mount to wheel | Suspension spring; orange = compressed |
+| White / yellow lines at each tyre | Where the wheel points / where it actually travels — the gap is the slip angle |
+| Green / red arrows | Drive force / brake force on that wheel; magenta = stability control braking it |
+| White cross, blue line, orange arrow | Centre of mass, velocity, acceleration (g-force) |
+| Cyan / red trails | Path driven / skid marks (fade after 30 s) |
+
+The g-meter (bottom-left) plots acceleration: up = accelerating, down = braking, left/right = turning.
+
+Live tuning: run from the editor (F5), open the **Remote** tab in the Scene panel, select `BoxCar` and change values in the Inspector (Suspension, Tyres, ...). Copy good values into `src/vehicle/car_controller.h` — runtime changes are lost when the game stops.
+
 **V** toggles the fly camera: hold **right mouse** to look · **WASD** move · **Q/E** down/up · **Shift** fast · **mouse wheel** speed.

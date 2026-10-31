@@ -8,6 +8,8 @@
 #include "camera/chase_camera.h"
 #include "camera/free_camera.h"
 #include "ui/debug_hud.h"
+#include "ui/g_meter.h"
+#include "ui/wheel_gizmos.h"
 #include "vehicle/car_controller.h"
 
 using namespace godot;
@@ -21,6 +23,8 @@ void initialize_driving_sim_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_RUNTIME_CLASS(FreeCamera);
 	GDREGISTER_RUNTIME_CLASS(ChaseCamera);
 	GDREGISTER_RUNTIME_CLASS(DebugHud);
+	GDREGISTER_RUNTIME_CLASS(WheelGizmos);
+	GDREGISTER_RUNTIME_CLASS(GMeter);
 	// A normal class so the editor still sees a real VehicleBody3D (VehicleWheel3D checks its parent);
 	// it skips its own logic in the editor instead.
 	GDREGISTER_CLASS(CarController);

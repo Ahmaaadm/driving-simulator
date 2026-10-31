@@ -84,7 +84,7 @@ directional_shadow_max_distance = 200.0
 [node name="Ground" type="StaticBody3D" parent="." unique_id=1769226630]
 
 [node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=215843397]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5477207, -0.056992054, -0.26131833)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24758601, -0.17401618, 0.18684351)
 mesh = SubResource("PlaneMesh_ground")
 
 [node name="Collision" type="CollisionShape3D" parent="Ground" unique_id=1679893394]
@@ -222,19 +222,33 @@ shape = SubResource("CylinderShape3D_post")
 transform = Transform3D(1, 0, 0, 0, 0.9689124, 0.24740396, 0, -0.24740396, 0.9689124, 0, 4, 10)
 far = 3000.0
 
-[node name="BoxCar" parent="." instance=ExtResource("2_car")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.3, 0)
+[node name="BoxCar" parent="." unique_id=1544674819 instance=ExtResource("2_car")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.008988857, 0.3, -0.017639875)
 
-[node name="ChaseCamera" type="ChaseCamera" parent="." node_paths=PackedStringArray("target")]
+[node name="ChaseCamera" type="ChaseCamera" parent="." unique_id=1162482570 node_paths=PackedStringArray("target")]
 target = NodePath("../BoxCar")
 current = true
 far = 3000.0
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1754630016]
 
-[node name="DebugHud" type="DebugHud" parent="HUD" node_paths=PackedStringArray("car")]
+[node name="DebugHud" type="DebugHud" parent="HUD" unique_id=391013338 node_paths=PackedStringArray("car")]
+car = NodePath("../../BoxCar")
 offset_left = 16.0
 offset_top = 12.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
+
+[node name="GMeter" type="GMeter" parent="HUD" unique_id=999440843 node_paths=PackedStringArray("car")]
 car = NodePath("../../BoxCar")
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -196.0
+offset_right = 196.0
+offset_bottom = -16.0
+grow_vertical = 0
+
+[node name="WheelGizmos" type="WheelGizmos" parent="." unique_id=749515687 node_paths=PackedStringArray("car")]
+car = NodePath("../BoxCar")

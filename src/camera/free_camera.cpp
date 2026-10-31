@@ -143,5 +143,5 @@ void FreeCamera::_bind_methods() {
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "move_speed", PROPERTY_HINT_RANGE, "0.5,200,0.5,suffix:m/s"), "set_move_speed", "get_move_speed");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fast_multiplier", PROPERTY_HINT_RANGE, "1,10,0.1"), "set_fast_multiplier", "get_fast_multiplier");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "mouse_sensitivity", PROPERTY_HINT_RANGE, "0.01,1,0.01,suffix:°/px"), "set_mouse_sensitivity", "get_mouse_sensitivity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "mouse_sensitivity", PROPERTY_HINT_RANGE, String::utf8("0.01,1,0.01,suffix:°/px")), "set_mouse_sensitivity", "get_mouse_sensitivity");
 }
