@@ -11,6 +11,7 @@
 #include "cockpit/car_mirror.h"
 #include "cockpit/dash_display.h"
 #include "cockpit/gauge_dial.h"
+#include "cockpit/gear_lever.h"
 #include "cockpit/gauge_needle.h"
 #include "cockpit/steering_wheel_rotator.h"
 #include "cockpit/warning_light.h"
@@ -44,6 +45,7 @@ void initialize_driving_sim_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_RUNTIME_CLASS(WarningLight);
 	GDREGISTER_RUNTIME_CLASS(DashDisplay);
 	GDREGISTER_RUNTIME_CLASS(CarMirror);
+	GDREGISTER_RUNTIME_CLASS(GearLever);
 	// Builds its own geometry, so the dial is visible in the editor too.
 	GDREGISTER_CLASS(GaugeDial);
 	// A normal class so the editor still sees a real VehicleBody3D (VehicleWheel3D checks its parent);

@@ -102,7 +102,8 @@ automatically (they look up the tree for the nearest `CarController`), so they n
    | `SteeringWheelRotator` | the steering wheel (origin at its centre) | `axis` along the column toward the driver, `lock_degrees` |
    | `GaugeNeedle` | each needle (origin at the gauge centre) | `source` (speed / RPM), `min/max_value`, `max_angle` to match the printed dial, `axis` out of the dial |
    | `WarningLight` | each warning-light mesh or Label3D | `kind`, `color` |
-   | `CarMirror` | each mirror glass mesh | `fov` — it measures the glass and aims itself at the `DriverHead` |
+   | `CarMirror` | each mirror glass mesh | `fov` — it measures the glass, draws the image on a copy of it (exact fit) and aims itself at the `DriverHead` |
    | `DashDisplay` | anywhere (it is a Label3D) | — |
+   | `GearLever` | anywhere in the car | `parts` (lever meshes), `pivot`, `pattern` like `1,3,5/2,4,R`, `split_height` if the mesh includes the boot |
 
 5. **Level**: point `FPVCamera.car` / `head`, `ChaseCamera.target` and the HUD nodes at the new car.

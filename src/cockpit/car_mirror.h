@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -12,9 +13,11 @@ class CarController;
 
 // Cockpit component: put it under a car model's mirror glass mesh. It measures the glass
 // (which way it faces, from the mesh normals that point backward, and its size in that plane)
-// and lays its own mirror surface over it, so any model's glass works whatever its orientation
-// or UVs. The image comes from a camera in a SubViewport looking along the driver's eye line
-// reflected off the glass, so moving your head changes what you see, like a real mirror.
+// and lays a copy of the glass just in front of it with texture coordinates projected onto that
+// plane, so the image fits the housing exactly whatever the model's orientation or UVs. The
+// image comes from a camera in a SubViewport looking along the driver's eye line reflected off
+// the glass (aimed from DriverHead like an adjusted mirror), so moving your head changes what
+// you see, like a real mirror.
 // Quality (cycled by the mirror_quality action, F4, and saved): Off / Low = 256 px wide,
 // redrawn every 2nd frame / High = 512 px every frame. Mirrors only render while the active
 // camera is in the cockpit (within `eye_range`), unless `always_render` is set (the on-screen
@@ -49,6 +52,7 @@ protected:
 
 private:
 	bool _measure_glass(const godot::Transform3D &p_glass_to_car);
+	godot::Ref<godot::ArrayMesh> _build_surface(const godot::Transform3D &p_glass_to_car) const;
 	void _apply_quality();
 
 	Quality quality = QUALITY_LOW;
@@ -71,6 +75,8 @@ private:
 	// shows straight back (rear-view) or back and a little outward (door mirrors).
 	godot::Vector3 aim_normal;
 	godot::Vector3 across; // horizontal direction in the glass plane
+	godot::Vector3 up; // vertical direction in the glass plane
+	godot::Vector2 low; // glass extent along across/up: lowest values
 	godot::Vector2 size; // width, height
 	int64_t frame = 0;
 };

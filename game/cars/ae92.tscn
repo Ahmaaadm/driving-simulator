@@ -40,6 +40,12 @@ shape = SubResource("BoxShape3D_body")
 position = Vector3(0, 1.04, 0.15)
 shape = SubResource("BoxShape3D_cabin")
 
+[node name="GearLever" type="GearLever" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/50e1f5614fba4dd49c3a7b73fe2b4d70_fbx/RootNode/COCKPIT_HR/RoofHatch_012_Door_019/RoofHatch_012_Door_019_int1_0"), NodePath("../Model/Sketchfab_model/50e1f5614fba4dd49c3a7b73fe2b4d70_fbx/RootNode/COCKPIT_HR/RoofHatch_012_Door_028/RoofHatch_012_Door_028_INT_details_AT_0"), NodePath("../Model/Sketchfab_model/50e1f5614fba4dd49c3a7b73fe2b4d70_fbx/RootNode/COCKPIT_HR/RoofHatch_012_Door_057/RoofHatch_012_Door_057_prastic_0")])
+pivot = Vector3(0.002, 0.43, 0.856)
+split_height = 0.44
+side_angle = 14.0
+
 [node name="DriverHead" type="Marker3D" parent="."]
 position = Vector3(-0.33, 1.05, 0.42)
 

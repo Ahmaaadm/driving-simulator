@@ -1,6 +1,5 @@
 #include "cockpit/car_mirror.h"
 
-#include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/viewport_texture.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -36,17 +35,13 @@ void CarMirror::_ready() {
 		aim_normal = (wanted - incoming).normalized();
 	}
 
-	// The mirror surface, placed over the glass. QuadMesh faces its local +Z.
-	Ref<QuadMesh> quad;
-	quad.instantiate();
-	quad->set_size(size);
+	// The mirror surface: a copy of the glass itself (so it fits the housing exactly) with
+	// texture coordinates projected onto the glass plane, just in front of the original.
 	surface = memnew(MeshInstance3D);
-	surface->set_mesh(quad);
+	surface->set_mesh(_build_surface(car_inverse * glass->get_global_transform()));
 	surface->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
 	add_child(surface);
-	const Basis surface_basis(across, normal.cross(across), normal); // columns: X, Y, Z
-	const Transform3D surface_in_car(surface_basis, centre + normal * SURFACE_LIFT);
-	surface->set_transform((car_inverse * get_global_transform()).affine_inverse() * surface_in_car);
+	surface->set_transform((car_inverse * get_global_transform()).affine_inverse() * (car_inverse * glass->get_global_transform()));
 
 	viewport = memnew(SubViewport);
 	viewport->set_update_mode(SubViewport::UPDATE_DISABLED);
@@ -106,22 +101,49 @@ bool CarMirror::_measure_glass(const Transform3D &p_glass_to_car) {
 	normal = normal_sum.normalized();
 	across = Vector3(0, 1, 0).cross(normal);
 	across = across.length_squared() > 0.0001 ? across.normalized() : Vector3(1, 0, 0);
-	const Vector3 up = normal.cross(across);
+	up = normal.cross(across);
 
 	// Extent of the glass in its own plane; the surface sits on the front-most point.
-	Vector3 low(1e9, 1e9, -1e9);
+	Vector3 lowest(1e9, 1e9, -1e9);
 	Vector3 high(-1e9, -1e9, -1e9);
 	for (const Vector3 &point : points) {
 		const Vector3 projected(point.dot(across), point.dot(up), point.dot(normal));
-		low.x = Math::min(low.x, projected.x);
-		low.y = Math::min(low.y, projected.y);
+		lowest.x = Math::min(lowest.x, projected.x);
+		lowest.y = Math::min(lowest.y, projected.y);
 		high.x = Math::max(high.x, projected.x);
 		high.y = Math::max(high.y, projected.y);
 		high.z = Math::max(high.z, projected.z);
 	}
-	size = Vector2(high.x - low.x, high.y - low.y);
-	centre = across * (low.x + high.x) * 0.5 + up * (low.y + high.y) * 0.5 + normal * high.z;
+	low = Vector2(lowest.x, lowest.y);
+	size = Vector2(high.x - lowest.x, high.y - lowest.y);
+	centre = across * (lowest.x + high.x) * 0.5 + up * (lowest.y + high.y) * 0.5 + normal * high.z;
 	return size.x > 0.001 && size.y > 0.001;
+}
+
+Ref<ArrayMesh> CarMirror::_build_surface(const Transform3D &p_glass_to_car) const {
+	const MeshInstance3D *glass = Object::cast_to<MeshInstance3D>(get_parent());
+	const Ref<Mesh> source = glass->get_mesh();
+	// The lift is in car metres; the glass's own space may be scaled.
+	const Vector3 lift = p_glass_to_car.affine_inverse().basis.xform(normal * SURFACE_LIFT);
+
+	Ref<ArrayMesh> mesh;
+	mesh.instantiate();
+	for (int s = 0; s < source->get_surface_count(); s++) {
+		Array arrays = source->surface_get_arrays(s);
+		PackedVector3Array vertices = arrays[Mesh::ARRAY_VERTEX];
+		PackedVector2Array uvs;
+		uvs.resize(vertices.size());
+		for (int i = 0; i < vertices.size(); i++) {
+			const Vector3 point = p_glass_to_car.xform(vertices[i]);
+			// Texture top-left is the glass's top-left as the driver sees it.
+			uvs.set(i, Vector2((point.dot(across) - low.x) / size.x, 1.0 - (point.dot(up) - low.y) / size.y));
+			vertices.set(i, vertices[i] + lift);
+		}
+		arrays[Mesh::ARRAY_VERTEX] = vertices;
+		arrays[Mesh::ARRAY_TEX_UV] = uvs;
+		mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+	}
+	return mesh;
 }
 
 void CarMirror::_unhandled_input(const Ref<InputEvent> &p_event) {
