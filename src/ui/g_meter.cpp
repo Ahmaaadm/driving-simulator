@@ -14,6 +14,7 @@ constexpr uint32_t TRAIL_LENGTH = 90; // frames
 } // namespace
 
 void GMeter::_process(double p_delta) {
+	CarController *car = car_ref.get();
 	if (!car) {
 		return;
 	}

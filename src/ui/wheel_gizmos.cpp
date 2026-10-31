@@ -68,6 +68,7 @@ void WheelGizmos::_unhandled_input(const Ref<InputEvent> &p_event) {
 }
 
 void WheelGizmos::_process(double p_delta) {
+	CarController *car = car_ref.get();
 	time += p_delta;
 	lines->clear_surfaces();
 	if (!car) {
@@ -145,6 +146,7 @@ void WheelGizmos::_process(double p_delta) {
 }
 
 void WheelGizmos::_record_trails() {
+	CarController *car = car_ref.get();
 	// Path of the car, one point every PATH_STEP metres; a big jump (reset/teleport) starts a new line.
 	const Vector3 position = car->get_center_of_mass_global();
 	const double moved = position.distance_to(last_path_point);

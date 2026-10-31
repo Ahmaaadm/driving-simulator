@@ -8,18 +8,13 @@
 using namespace godot;
 
 void SteeringWheelRotator::_ready() {
-	car = CarController::find_from(this);
-	wheel = Object::cast_to<Node3D>(get_parent());
-	ERR_FAIL_NULL_MSG(car, "SteeringWheelRotator must be inside a CarController.");
-	ERR_FAIL_NULL_MSG(wheel, "SteeringWheelRotator must be a child of the steering wheel node.");
-
-	rest_basis = wheel->get_basis();
-	// Turned every rendered frame, so it must not be smoothed between physics ticks.
-	wheel->set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
-	wheel->set_visible(settings::load("cockpit", "show_steering_wheel", true));
+	ERR_FAIL_COND_MSG(!rotator.setup(Object::cast_to<Node3D>(get_parent())),
+			"SteeringWheelRotator must be the child of a steering wheel node inside a CarController.");
+	rotator.get_part()->set_visible(settings::load("cockpit", "show_steering_wheel", true));
 }
 
 void SteeringWheelRotator::_unhandled_input(const Ref<InputEvent> &p_event) {
+	Node3D *wheel = rotator.get_part();
 	if (wheel && p_event->is_action_pressed("toggle_steering_wheel")) {
 		wheel->set_visible(!wheel->is_visible());
 		settings::save("cockpit", "show_steering_wheel", wheel->is_visible());
@@ -27,11 +22,10 @@ void SteeringWheelRotator::_unhandled_input(const Ref<InputEvent> &p_event) {
 }
 
 void SteeringWheelRotator::_process(double p_delta) {
-	if (!car || !wheel) {
-		return;
+	const CarController *car = rotator.get_car();
+	if (car) {
+		rotator.apply(axis, car->get_steer() * Math::deg_to_rad(lock_degrees * 0.5));
 	}
-	const double angle = car->get_steer() * Math::deg_to_rad(lock_degrees * 0.5);
-	wheel->set_basis(rest_basis * Basis(axis.normalized(), angle));
 }
 
 void SteeringWheelRotator::_bind_methods() {

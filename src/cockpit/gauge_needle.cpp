@@ -7,19 +7,14 @@
 using namespace godot;
 
 void GaugeNeedle::_ready() {
-	car = CarController::find_from(this);
-	needle = Object::cast_to<Node3D>(get_parent());
-	ERR_FAIL_NULL_MSG(car, "GaugeNeedle must be inside a CarController.");
-	ERR_FAIL_NULL_MSG(needle, "GaugeNeedle must be a child of the needle node.");
-
-	rest_basis = needle->get_basis();
-	// Turned every rendered frame, so it must not be smoothed between physics ticks.
-	needle->set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
+	ERR_FAIL_COND_MSG(!rotator.setup(Object::cast_to<Node3D>(get_parent())),
+			"GaugeNeedle must be the child of a needle node inside a CarController.");
 	shown_angle = min_angle;
 }
 
 void GaugeNeedle::_process(double p_delta) {
-	if (!car || !needle) {
+	const CarController *car = rotator.get_car();
+	if (!car) {
 		return;
 	}
 
@@ -27,7 +22,7 @@ void GaugeNeedle::_process(double p_delta) {
 	const double t = Math::clamp(Math::inverse_lerp(min_value, max_value, value), 0.0, 1.0);
 	shown_angle = Math::lerp(shown_angle, Math::lerp(min_angle, max_angle, t), 1.0 - Math::exp(-p_delta / smooth_time));
 	// Clockwise as seen from the +axis side is a negative rotation around the axis.
-	needle->set_basis(rest_basis * Basis(axis.normalized(), -Math::deg_to_rad(shown_angle)));
+	rotator.apply(axis, -Math::deg_to_rad(shown_angle));
 }
 
 void GaugeNeedle::_bind_methods() {

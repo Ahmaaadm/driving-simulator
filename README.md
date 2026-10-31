@@ -10,7 +10,8 @@ src/                C++ source: vehicle/ (physics), camera/, cockpit/ (gauges, m
 godot-cpp/          Godot C++ bindings (git submodule)
 game/               The Godot project — open game/project.godot in the editor
   bin/              Built C++ library (not committed)
-  cars/             Car prefabs (box_car.tscn)
+  cars/             Car scenes: ae92.tscn (player car), box_car.tscn (simple test car)
+  models/           Imported 3D models (see CREDITS.md for licences)
   scenes/           sandbox.tscn (test ground), later track01, main_menu
   materials/        Shaders and materials
 docs/               Design doc
@@ -80,25 +81,28 @@ Live tuning: run from the editor (F5), open the **Remote** tab in the Scene pane
 
 ## Using a ready-made car model
 
+`cars/ae92.tscn` is a worked example (a Sketchfab model, CC-BY — see `CREDITS.md`).
+
 All car logic lives in C++ nodes, so a downloaded model (e.g. `.glb` from Sketchfab, check the
 licence allows games) only needs these nodes added. Cockpit components find their car
 automatically (they look up the tree for the nearest `CarController`), so they need no wiring.
 
 1. **Import** the model into `game/models/`. Check the scale (1 unit = 1 m, a family car is ~4.4 m long).
    Godot's `VehicleBody3D` drives along **+Z**, so the model's front must face +Z (rotate it 180° if not).
-2. **Car scene**: a `CarController` root (copy the settings from `cars/box_car.tscn`), the model as a
-   child, a simple `CollisionShape3D` (box or convex hull), and four `VehicleWheel3D` at the wheel hubs
-   (`use_as_steering` on the front, `use_as_traction` on the driven wheels). Move each wheel mesh of the
-   model under its `VehicleWheel3D`, centred on it.
+2. **Car scene**: a `CarController` root (copy the settings from `cars/ae92.tscn`), the model as a
+   child, simple `CollisionShape3D` boxes, and four `VehicleWheel3D` above the wheel hubs
+   (`use_as_steering` on the front, `use_as_traction` on the driven wheels). Give each a `WheelMeshes`
+   child with `model` and `hub` (the wheel centre): it moves the model's tyre and rim onto the physics wheel.
 3. **Driver's eyes**: a `Marker3D` named `DriverHead` at eye height in the driver's seat.
+   Axes are in **car space**: +X left, +Y up, +Z forward — whatever rotations the model's import added.
 4. **Cockpit**: right-click the model → *Editable Children*, then add as a child of each part:
 
    | Component | Child of | Set |
    |---|---|---|
-   | `SteeringWheelRotator` | the steering wheel (pivot at its centre) | `axis` pointing from the wheel to the driver, `lock_degrees` |
-   | `GaugeNeedle` | each needle (pivot at the gauge centre) | `source` (speed / RPM), `min/max_value`, `min/max_angle` to match the printed dial |
+   | `SteeringWheelRotator` | the steering wheel (origin at its centre) | `axis` along the column toward the driver, `lock_degrees` |
+   | `GaugeNeedle` | each needle (origin at the gauge centre) | `source` (speed / RPM), `min/max_value`, `max_angle` to match the printed dial, `axis` out of the dial |
    | `WarningLight` | each warning-light mesh or Label3D | `kind`, `color` |
-   | `CarMirror` | each mirror glass mesh | `fov`; `surface_normal` if the glass doesn't face its local +Z |
+   | `CarMirror` | each mirror glass mesh | `fov` — it measures the glass and aims itself at the `DriverHead` |
    | `DashDisplay` | anywhere (it is a Label3D) | — |
 
 5. **Level**: point `FPVCamera.car` / `head`, `ChaseCamera.target` and the HUD nodes at the new car.

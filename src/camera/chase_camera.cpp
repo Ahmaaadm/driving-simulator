@@ -16,6 +16,7 @@ constexpr double RECENTER_MIN_SPEED = 2.0; // m/s; stay where the player left it
 } // namespace
 
 void ChaseCamera::_ready() {
+	Node3D *target = target_ref.get();
 	// Moved every rendered frame from the target's interpolated transform.
 	set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
 
@@ -53,6 +54,7 @@ void ChaseCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
 }
 
 void ChaseCamera::_process(double p_delta) {
+	Node3D *target = target_ref.get();
 	if (!target) {
 		return;
 	}

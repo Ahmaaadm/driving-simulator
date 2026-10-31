@@ -42,6 +42,7 @@ double blend(double p_delta, double p_time) {
 } // namespace
 
 void FPVCamera::_ready() {
+	CarController *car = car_ref.get();
 	// Placed every rendered frame from the car's interpolated transform.
 	set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
 	set_near(0.05); // so a dashboard right in front of the eyes isn't clipped
@@ -57,6 +58,7 @@ void FPVCamera::_ready() {
 }
 
 void FPVCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
+	Camera3D *alternate_camera = alternate_camera_ref.get();
 	if (p_event->is_action_pressed("change_view") && alternate_camera) {
 		if (is_current()) {
 			alternate_camera->make_current();
@@ -114,6 +116,7 @@ void FPVCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
 }
 
 void FPVCamera::_physics_process(double p_delta) {
+	CarController *car = car_ref.get();
 	if (!car) {
 		return;
 	}
@@ -147,6 +150,8 @@ void FPVCamera::_physics_process(double p_delta) {
 }
 
 void FPVCamera::_process(double p_delta) {
+	CarController *car = car_ref.get();
+	Node3D *head = head_ref.get();
 	if (!car || !head) {
 		return;
 	}
@@ -177,6 +182,8 @@ void FPVCamera::_process(double p_delta) {
 }
 
 void FPVCamera::_update_head_offset(double p_delta) {
+	CarController *car = car_ref.get();
+	Node3D *head = head_ref.get();
 	// The head is pushed opposite to the car's acceleration: back when accelerating,
 	// forward when braking, toward the outside of a turn.
 	const Vector3 acceleration = car->get_local_acceleration();
@@ -190,6 +197,7 @@ void FPVCamera::_update_head_offset(double p_delta) {
 }
 
 void FPVCamera::_update_look(double p_delta) {
+	CarController *car = car_ref.get();
 	Input *input = Input::get_singleton();
 
 	// Look-to-apex: turn the view a little toward where the car is steering.
@@ -218,6 +226,7 @@ void FPVCamera::_update_look(double p_delta) {
 }
 
 Vector3 FPVCamera::_shake(double p_delta) {
+	CarController *car = car_ref.get();
 	noise_time += p_delta * SHAKE_SPEED;
 	bump_energy *= Math::exp(-p_delta / 0.12);
 
@@ -240,7 +249,13 @@ void FPVCamera::set_seat_offset(const Vector3 &p_value) {
 }
 
 String FPVCamera::_settings_section() const {
-	return "seat_" + (car ? String(car->get_name()) : String("default"));
+	CarController *car = car_ref.get();
+	// Per car model: the car's scene file name (e.g. "seat_ae92"), else its node name.
+	if (!car) {
+		return "seat_default";
+	}
+	const String scene = car->get_scene_file_path();
+	return "seat_" + (scene.is_empty() ? String(car->get_name()) : scene.get_file().get_basename());
 }
 
 void FPVCamera::_load_settings() {

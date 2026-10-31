@@ -5,7 +5,8 @@
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
 
-class CarController;
+#include "core/node_ref.h"
+#include "vehicle/car_controller.h"
 
 // Driver's-eye camera (Phase 4). Not parented to the car: every frame it is placed at the
 // car's head anchor (DriverHead) from the car's interpolated transform, then adds
@@ -26,12 +27,12 @@ public:
 	void _physics_process(double p_delta) override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
-	void set_car(CarController *p_car) { car = p_car; }
-	CarController *get_car() const { return car; }
-	void set_head(godot::Node3D *p_head) { head = p_head; }
-	godot::Node3D *get_head() const { return head; }
-	void set_alternate_camera(godot::Camera3D *p_camera) { alternate_camera = p_camera; }
-	godot::Camera3D *get_alternate_camera() const { return alternate_camera; }
+	void set_car(CarController *p_car) { car_ref.set(p_car); }
+	CarController *get_car() const { return car_ref.get(); }
+	void set_head(godot::Node3D *p_head) { head_ref.set(p_head); }
+	godot::Node3D *get_head() const { return head_ref.get(); }
+	void set_alternate_camera(godot::Camera3D *p_camera) { alternate_camera_ref.set(p_camera); }
+	godot::Camera3D *get_alternate_camera() const { return alternate_camera_ref.get(); }
 
 	void set_base_fov(double p_value);
 	double get_base_fov() const { return base_fov; }
@@ -59,9 +60,9 @@ private:
 	void _save_settings() const;
 	godot::String _settings_section() const;
 
-	CarController *car = nullptr;
-	godot::Node3D *head = nullptr;
-	godot::Camera3D *alternate_camera = nullptr;
+	NodeRef<CarController> car_ref;
+	NodeRef<godot::Node3D> head_ref;
+	NodeRef<godot::Camera3D> alternate_camera_ref;
 
 	// Player settings (0..1 sliders are "intensity", 0.5 = the doc's recommended default).
 	double base_fov = 60.0; // vertical degrees

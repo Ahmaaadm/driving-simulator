@@ -19,6 +19,7 @@
 #include "ui/virtual_mirror.h"
 #include "ui/wheel_gizmos.h"
 #include "vehicle/car_controller.h"
+#include "vehicle/wheel_meshes.h"
 
 using namespace godot;
 
@@ -48,6 +49,8 @@ void initialize_driving_sim_module(ModuleInitializationLevel p_level) {
 	// A normal class so the editor still sees a real VehicleBody3D (VehicleWheel3D checks its parent);
 	// it skips its own logic in the editor instead.
 	GDREGISTER_CLASS(CarController);
+	// Moves a model's wheel meshes onto the physics wheel when the game starts.
+	GDREGISTER_RUNTIME_CLASS(WheelMeshes);
 }
 
 void uninitialize_driving_sim_module(ModuleInitializationLevel p_level) {

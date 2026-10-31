@@ -3,14 +3,14 @@
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 
-class CarController;
+#include "cockpit/part_rotator.h"
 
-// Cockpit component: put it under a car model's steering wheel node (pivot at the wheel's
-// centre). It turns its parent around `axis` with the steering input: full steering =
-// half of `lock_degrees` each way (900° total for road cars, 360–540° for race cars).
-// `axis` points from the wheel toward the driver; positive steering (left) turns the wheel
-// counter-clockwise as the driver sees it. The toggle_steering_wheel action (K) hides it,
-// for players with a real wheel.
+// Cockpit component: put it under a car model's steering wheel node (its origin must be the
+// wheel's centre). It turns its parent with the steering input: full steering = half of
+// `lock_degrees` each way (900° total for road cars, 360–540° for race cars).
+// `axis` is in car space (+X left, +Y up, +Z forward) and points from the wheel toward the
+// driver, along the steering column; steering left turns the wheel counter-clockwise as the
+// driver sees it. The toggle_steering_wheel action (K) hides it, for players with a real wheel.
 class SteeringWheelRotator : public godot::Node3D {
 	GDCLASS(SteeringWheelRotator, godot::Node3D)
 
@@ -29,9 +29,7 @@ protected:
 
 private:
 	double lock_degrees = 900.0;
-	godot::Vector3 axis = godot::Vector3(0, 1, 0);
+	godot::Vector3 axis = godot::Vector3(0, 0.34, -0.94);
 
-	CarController *car = nullptr;
-	godot::Node3D *wheel = nullptr;
-	godot::Basis rest_basis;
+	PartRotator rotator;
 };

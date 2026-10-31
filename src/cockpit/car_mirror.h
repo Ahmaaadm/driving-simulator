@@ -1,22 +1,24 @@
 #pragma once
 
 #include <godot_cpp/classes/camera3d.hpp>
-#include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 
-// Cockpit component: put it under a car model's mirror glass mesh. It renders the view
-// behind into a texture (a camera in a SubViewport) and shows it, flipped, on the glass.
-// The view is the driver's eye line reflected off the glass, so moving your head changes
-// what you see, like a real mirror. `surface_normal` is the glass's facing direction in
-// its own local space (+Z for a QuadMesh).
+class CarController;
+
+// Cockpit component: put it under a car model's mirror glass mesh. It measures the glass
+// (which way it faces, from the mesh normals that point backward, and its size in that plane)
+// and lays its own mirror surface over it, so any model's glass works whatever its orientation
+// or UVs. The image comes from a camera in a SubViewport looking along the driver's eye line
+// reflected off the glass, so moving your head changes what you see, like a real mirror.
 // Quality (cycled by the mirror_quality action, F4, and saved): Off / Low = 256 px wide,
-// redrawn every 2nd frame / High = 512 px every frame. Mirrors only render while the
-// active camera is in the cockpit (within `eye_range`), unless `always_render` is set
-// (the virtual HUD mirror does that).
+// redrawn every 2nd frame / High = 512 px every frame. Mirrors only render while the active
+// camera is in the cockpit (within `eye_range`), unless `always_render` is set (the on-screen
+// mirror does that).
 class CarMirror : public godot::Node3D {
 	GDCLASS(CarMirror, godot::Node3D)
 
@@ -41,28 +43,35 @@ public:
 	double get_fov() const { return fov; }
 	void set_draw_distance(double p_value) { draw_distance = p_value; }
 	double get_draw_distance() const { return draw_distance; }
-	void set_surface_normal(const godot::Vector3 &p_value) { surface_normal = p_value; }
-	godot::Vector3 get_surface_normal() const { return surface_normal; }
 
 protected:
 	static void _bind_methods();
 
 private:
+	bool _measure_glass(const godot::Transform3D &p_glass_to_car);
 	void _apply_quality();
 
 	Quality quality = QUALITY_LOW;
 	double fov = 15.0; // vertical degrees
 	double draw_distance = 400.0; // m
 	double eye_range = 3.0; // m
-	godot::Vector3 surface_normal = godot::Vector3(0, 0, 1);
 	bool always_render = false;
 
-	godot::GeometryInstance3D *glass = nullptr;
+	CarController *car = nullptr;
 	godot::SubViewport *viewport = nullptr;
 	godot::Camera3D *camera = nullptr;
+	godot::MeshInstance3D *surface = nullptr;
 	godot::Ref<godot::StandardMaterial3D> mirror_material;
 	godot::Ref<godot::StandardMaterial3D> off_material;
-	double aspect = 2.0; // glass width / height
+
+	// Glass in car space (+X left, +Y up, +Z forward).
+	godot::Vector3 centre;
+	godot::Vector3 normal;
+	// Like a driver adjusting the mirror: the glass angle that, seen from the DriverHead marker,
+	// shows straight back (rear-view) or back and a little outward (door mirrors).
+	godot::Vector3 aim_normal;
+	godot::Vector3 across; // horizontal direction in the glass plane
+	godot::Vector2 size; // width, height
 	int64_t frame = 0;
 };
 

@@ -6,7 +6,8 @@
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
 
-class CarController;
+#include "core/node_ref.h"
+#include "vehicle/car_controller.h"
 
 // 3D debug lines drawn through the car (toggle with the toggle_debug action, F3). Per wheel:
 //   load       vertical line as long as the load, green = gripping, red = sliding
@@ -23,8 +24,8 @@ public:
 	void _process(double p_delta) override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
-	void set_car(CarController *p_car) { car = p_car; }
-	CarController *get_car() const { return car; }
+	void set_car(CarController *p_car) { car_ref.set(p_car); }
+	CarController *get_car() const { return car_ref.get(); }
 
 protected:
 	static void _bind_methods();
@@ -49,7 +50,7 @@ private:
 	void _arrow(const godot::Vector3 &p_from, const godot::Vector3 &p_to, const godot::Vector3 &p_up, const godot::Color &p_color);
 	void _cross(const godot::Vector3 &p_at, double p_size, const godot::Color &p_color);
 
-	CarController *car = nullptr;
+	NodeRef<CarController> car_ref;
 	godot::Ref<godot::ImmediateMesh> lines;
 	godot::Ref<godot::StandardMaterial3D> material;
 

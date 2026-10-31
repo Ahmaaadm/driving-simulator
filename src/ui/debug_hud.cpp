@@ -20,6 +20,7 @@ String assist_state(bool p_enabled, bool p_active) {
 } // namespace
 
 void DebugHud::_process(double p_delta) {
+	CarController *car = car_ref.get();
 	if (!car) {
 		set_text("DebugHud: no car assigned");
 		return;

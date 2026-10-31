@@ -6,6 +6,7 @@
 using namespace godot;
 
 void VirtualMirror::_ready() {
+	CarMirror *mirror = mirror_ref.get();
 	ERR_FAIL_NULL_MSG(mirror, "VirtualMirror needs a CarMirror to show.");
 	set_expand_mode(EXPAND_IGNORE_SIZE);
 	set_stretch_mode(STRETCH_SCALE);
@@ -22,6 +23,7 @@ void VirtualMirror::_unhandled_input(const Ref<InputEvent> &p_event) {
 }
 
 void VirtualMirror::_set_shown(bool p_shown) {
+	CarMirror *mirror = mirror_ref.get();
 	set_visible(p_shown);
 	if (mirror) {
 		set_texture(mirror->get_texture());
