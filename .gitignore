@@ -1,0 +1,16 @@
+# Godot
+.godot/
+*.translation
+
+# Build output
+game/bin/*
+*.o
+*.os
+*.obj
+.sconsign*.dblite
+compile_commands.json
+
+# Local tools
+.venv/
+.vscode/
+.cache/

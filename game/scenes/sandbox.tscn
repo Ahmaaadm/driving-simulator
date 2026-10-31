@@ -1,0 +1,226 @@
+[gd_scene format=3 uid="uid://byx6lgw5lviib"]
+
+[ext_resource type="Shader" uid="uid://bcs8r2vflatsl" path="res://materials/grid.gdshader" id="1_grid"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
+sky_horizon_color = Color(0.66, 0.72, 0.8, 1)
+ground_horizon_color = Color(0.66, 0.72, 0.8, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("SkyMaterial_main")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
+render_priority = 0
+shader = ExtResource("1_grid")
+shader_parameter/base_color = Color(0.3, 0.32, 0.34, 1)
+shader_parameter/minor_line_color = Color(0.55, 0.57, 0.6, 1)
+shader_parameter/major_line_color = Color(0.95, 0.7, 0.2, 1)
+shader_parameter/cell_size = 1.0
+shader_parameter/major_every = 10.0
+shader_parameter/line_width_px = 1.5
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+material = SubResource("ShaderMaterial_grid")
+size = Vector2(500, 500)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(500, 1, 500)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_obstacle"]
+albedo_color = Color(0.9, 0.35, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crate"]
+material = SubResource("StandardMaterial3D_obstacle")
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ramp"]
+material = SubResource("ShaderMaterial_grid")
+size = Vector3(4, 0.4, 12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
+size = Vector3(4, 0.4, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bump"]
+albedo_color = Color(0.95, 0.8, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bump"]
+material = SubResource("StandardMaterial3D_bump")
+size = Vector3(8, 0.08, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bump"]
+size = Vector3(8, 0.08, 0.6)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_post"]
+material = SubResource("StandardMaterial3D_obstacle")
+top_radius = 0.15
+bottom_radius = 0.15
+height = 1.0
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_post"]
+height = 1.0
+radius = 0.15
+
+[node name="Sandbox" type="Node3D" unique_id=2060950158]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=770496178]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=173203728]
+transform = Transform3D(0.8678192, -0.37977985, 0.32040146, 0, 0.64482653, 0.76432896, -0.4968801, -0.6632993, 0.55959284, -0.54383945, 0, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 200.0
+
+[node name="Ground" type="StaticBody3D" parent="." unique_id=1769226630]
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground" unique_id=215843397]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5477207, -0.056992054, -0.26131833)
+mesh = SubResource("PlaneMesh_ground")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground" unique_id=1679893394]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_ground")
+
+[node name="SpawnPoint" type="Marker3D" parent="." unique_id=1372120567]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="Obstacles" type="Node3D" parent="." unique_id=721055075]
+
+[node name="Crate1" type="StaticBody3D" parent="Obstacles" unique_id=1764262273]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15, 1, -30)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Crate1" unique_id=1982826953]
+mesh = SubResource("BoxMesh_crate")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Crate1" unique_id=1064561197]
+shape = SubResource("BoxShape3D_crate")
+
+[node name="Crate2" type="StaticBody3D" parent="Obstacles" unique_id=2140302487]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 1, -55)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Crate2" unique_id=1934368320]
+mesh = SubResource("BoxMesh_crate")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Crate2" unique_id=1586093347]
+shape = SubResource("BoxShape3D_crate")
+
+[node name="Crate3" type="StaticBody3D" parent="Obstacles" unique_id=699657809]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25, 1, -90)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Crate3" unique_id=1363474355]
+mesh = SubResource("BoxMesh_crate")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Crate3" unique_id=1274078051]
+shape = SubResource("BoxShape3D_crate")
+
+[node name="Crate4" type="StaticBody3D" parent="Obstacles" unique_id=104399737]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 1, -20)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Crate4" unique_id=1628920759]
+mesh = SubResource("BoxMesh_crate")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Crate4" unique_id=1078870036]
+shape = SubResource("BoxShape3D_crate")
+
+[node name="Ramp" type="StaticBody3D" parent="Obstacles" unique_id=969790933]
+transform = Transform3D(1, 0, 0, 0, 0.98481345, -0.17361575, 0, 0.17361575, 0.98481345, 0, 0.845, -40)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Ramp" unique_id=1155791083]
+mesh = SubResource("BoxMesh_ramp")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Ramp" unique_id=2093389263]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="SpeedBump1" type="StaticBody3D" parent="Obstacles" unique_id=13935677]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -80)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/SpeedBump1" unique_id=829584778]
+mesh = SubResource("BoxMesh_bump")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/SpeedBump1" unique_id=862957555]
+shape = SubResource("BoxShape3D_bump")
+
+[node name="SpeedBump2" type="StaticBody3D" parent="Obstacles" unique_id=191736974]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -90)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/SpeedBump2" unique_id=66265414]
+mesh = SubResource("BoxMesh_bump")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/SpeedBump2" unique_id=1948270800]
+shape = SubResource("BoxShape3D_bump")
+
+[node name="SpeedBump3" type="StaticBody3D" parent="Obstacles" unique_id=95410738]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -100)
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/SpeedBump3" unique_id=1213197328]
+mesh = SubResource("BoxMesh_bump")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/SpeedBump3" unique_id=1046668288]
+shape = SubResource("BoxShape3D_bump")
+
+[node name="Slalom" type="Node3D" parent="Obstacles" unique_id=371456421]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 0.5, 0)
+
+[node name="Post1" type="RigidBody3D" parent="Obstacles/Slalom" unique_id=1717514751]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)
+mass = 5.0
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Slalom/Post1" unique_id=807351267]
+mesh = SubResource("CylinderMesh_post")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Slalom/Post1" unique_id=272230300]
+shape = SubResource("CylinderShape3D_post")
+
+[node name="Post2" type="RigidBody3D" parent="Obstacles/Slalom" unique_id=26477635]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -25)
+mass = 5.0
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Slalom/Post2" unique_id=2081973608]
+mesh = SubResource("CylinderMesh_post")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Slalom/Post2" unique_id=745402957]
+shape = SubResource("CylinderShape3D_post")
+
+[node name="Post3" type="RigidBody3D" parent="Obstacles/Slalom" unique_id=36478346]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -40)
+mass = 5.0
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Slalom/Post3" unique_id=1139170312]
+mesh = SubResource("CylinderMesh_post")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Slalom/Post3" unique_id=1025465300]
+shape = SubResource("CylinderShape3D_post")
+
+[node name="Post4" type="RigidBody3D" parent="Obstacles/Slalom" unique_id=1673112283]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -55)
+mass = 5.0
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Slalom/Post4" unique_id=1013146455]
+mesh = SubResource("CylinderMesh_post")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Slalom/Post4" unique_id=810244342]
+shape = SubResource("CylinderShape3D_post")
+
+[node name="Post5" type="RigidBody3D" parent="Obstacles/Slalom" unique_id=1520500360]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -70)
+mass = 5.0
+
+[node name="Mesh" type="MeshInstance3D" parent="Obstacles/Slalom/Post5" unique_id=480026005]
+mesh = SubResource("CylinderMesh_post")
+
+[node name="Collision" type="CollisionShape3D" parent="Obstacles/Slalom/Post5" unique_id=533492019]
+shape = SubResource("CylinderShape3D_post")
+
+[node name="FreeCamera" type="FreeCamera" parent="." unique_id=1771819595]
+transform = Transform3D(1, 0, 0, 0, 0.9689124, 0.24740396, 0, -0.24740396, 0.9689124, 0, 4, 10)
+current = true
+far = 3000.0
