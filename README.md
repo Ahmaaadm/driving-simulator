@@ -6,7 +6,7 @@ FPV driving simulator — Godot 4.7 + C++ (GDExtension).
 
 ```
 SConstruct          C++ build script (SCons)
-src/                C++ source (one folder per system: camera/, vehicle/, input/, ...)
+src/                C++ source: vehicle/ (physics), camera/, cockpit/ (gauges, mirrors, ...), ui/, core/
 godot-cpp/          Godot C++ bindings (git submodule)
 game/               The Godot project — open game/project.godot in the editor
   bin/              Built C++ library (not committed)
@@ -49,6 +49,9 @@ The game starts in the **cockpit (FPV) view**; **V** switches to the chase camer
 | **PgUp / PgDn**, **Home / End** | Seat up / down, forward / back (saved per car) |
 | **- / =** | Field of view 40–100° (saved) |
 | **1 / 2 / 3** | ABS / traction control / stability control |
+| **F4** | Mirror quality Off / Low / High (saved) |
+| **M** | On-screen rear-view mirror (saved) |
+| **K** | Hide the in-game steering wheel, for players with a real wheel (saved) |
 | **F2** | Debug fly camera (right mouse to look, WASD, Q/E, Shift) |
 | **F3** | 3D debug gizmos |
 
@@ -74,3 +77,28 @@ The g-meter (bottom-left) plots acceleration: up = accelerating, down = braking,
 Live tuning: run from the editor (F5), open the **Remote** tab in the Scene panel, select `BoxCar` and change values in the Inspector (Suspension, Tyres, ...). Copy good values into `src/vehicle/car_controller.h` — runtime changes are lost when the game stops.
 
 **V** toggles the fly camera: hold **right mouse** to look · **WASD** move · **Q/E** down/up · **Shift** fast · **mouse wheel** speed.
+
+## Using a ready-made car model
+
+All car logic lives in C++ nodes, so a downloaded model (e.g. `.glb` from Sketchfab, check the
+licence allows games) only needs these nodes added. Cockpit components find their car
+automatically (they look up the tree for the nearest `CarController`), so they need no wiring.
+
+1. **Import** the model into `game/models/`. Check the scale (1 unit = 1 m, a family car is ~4.4 m long).
+   Godot's `VehicleBody3D` drives along **+Z**, so the model's front must face +Z (rotate it 180° if not).
+2. **Car scene**: a `CarController` root (copy the settings from `cars/box_car.tscn`), the model as a
+   child, a simple `CollisionShape3D` (box or convex hull), and four `VehicleWheel3D` at the wheel hubs
+   (`use_as_steering` on the front, `use_as_traction` on the driven wheels). Move each wheel mesh of the
+   model under its `VehicleWheel3D`, centred on it.
+3. **Driver's eyes**: a `Marker3D` named `DriverHead` at eye height in the driver's seat.
+4. **Cockpit**: right-click the model → *Editable Children*, then add as a child of each part:
+
+   | Component | Child of | Set |
+   |---|---|---|
+   | `SteeringWheelRotator` | the steering wheel (pivot at its centre) | `axis` pointing from the wheel to the driver, `lock_degrees` |
+   | `GaugeNeedle` | each needle (pivot at the gauge centre) | `source` (speed / RPM), `min/max_value`, `min/max_angle` to match the printed dial |
+   | `WarningLight` | each warning-light mesh or Label3D | `kind`, `color` |
+   | `CarMirror` | each mirror glass mesh | `fov`; `surface_normal` if the glass doesn't face its local +Z |
+   | `DashDisplay` | anywhere (it is a Label3D) | — |
+
+5. **Level**: point `FPVCamera.car` / `head`, `ChaseCamera.target` and the HUD nodes at the new car.

@@ -106,6 +106,47 @@ void CarController::_physics_process(double p_delta) {
 	_apply_anti_roll();
 	_apply_aero();
 	_update_acceleration(p_delta);
+	_update_placeholder_engine(p_delta);
+}
+
+void CarController::_update_placeholder_engine(double p_delta) {
+	// Only drives the tachometer and gear display; Phase 7 replaces it with a real engine.
+	static constexpr double RATIOS[] = { 3.6, 2.1, 1.4, 1.0, 0.8 };
+	static constexpr int GEAR_COUNT = 5;
+	static constexpr double REVERSE_RATIO = 3.4;
+	static constexpr double FINAL_DRIVE = 3.9;
+
+	const double radius = wheels.is_empty() ? 0.32 : double(wheels[0].node->get_radius());
+	const double wheel_rpm = Math::abs(get_forward_speed()) / (Math::TAU * radius) * 60.0;
+
+	if (in_reverse) {
+		gear = -1;
+	} else {
+		gear = Math::max(gear, 1);
+		const double rpm_in_gear = wheel_rpm * RATIOS[gear - 1] * FINAL_DRIVE;
+		// Shift late under full throttle, early when cruising.
+		const double upshift_rpm = Math::lerp(2500.0, 0.9 * REDLINE_RPM, throttle_input);
+		if (gear < GEAR_COUNT && rpm_in_gear > upshift_rpm) {
+			gear++;
+		} else if (gear > 1 && wheel_rpm * RATIOS[gear - 2] * FINAL_DRIVE < upshift_rpm * 0.7) {
+			gear--;
+		}
+	}
+
+	const double ratio = gear < 0 ? REVERSE_RATIO : RATIOS[gear - 1];
+	// Near standstill the clutch slips, so the throttle lifts the revs above idle.
+	const double slip_rpm = IDLE_RPM + throttle_input * 2000.0 * Math::clamp(1.0 - wheel_rpm / 150.0, 0.0, 1.0);
+	const double target = Math::clamp(Math::max(wheel_rpm * ratio * FINAL_DRIVE, slip_rpm), IDLE_RPM, REDLINE_RPM);
+	engine_rpm = Math::lerp(engine_rpm, target, 1.0 - Math::exp(-p_delta / 0.08));
+}
+
+CarController *CarController::find_from(Node *p_node) {
+	for (Node *node = p_node; node; node = node->get_parent()) {
+		if (CarController *car = Object::cast_to<CarController>(node)) {
+			return car;
+		}
+	}
+	return nullptr;
 }
 
 void CarController::_update_acceleration(double p_delta) {
@@ -504,6 +545,9 @@ void CarController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_brake"), &CarController::get_brake);
 	ClassDB::bind_method(D_METHOD("get_steer"), &CarController::get_steer);
 	ClassDB::bind_method(D_METHOD("is_in_reverse"), &CarController::is_in_reverse);
+	ClassDB::bind_method(D_METHOD("is_handbrake_on"), &CarController::is_handbrake_on);
+	ClassDB::bind_method(D_METHOD("get_engine_rpm"), &CarController::get_engine_rpm);
+	ClassDB::bind_method(D_METHOD("get_gear"), &CarController::get_gear);
 	ClassDB::bind_method(D_METHOD("is_abs_active"), &CarController::is_abs_active);
 	ClassDB::bind_method(D_METHOD("is_tc_active"), &CarController::is_tc_active);
 	ClassDB::bind_method(D_METHOD("is_esc_active"), &CarController::is_esc_active);

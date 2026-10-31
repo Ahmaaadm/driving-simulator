@@ -1,18 +1,17 @@
 #include "camera/fpv_camera.h"
 
-#include <godot_cpp/classes/config_file.hpp>
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/core/math.hpp>
 
+#include "core/settings.h"
 #include "vehicle/car_controller.h"
 
 using namespace godot;
 
 namespace {
 constexpr double GRAVITY = 9.81;
-const char *SETTINGS_PATH = "user://settings.cfg";
 
 constexpr double MOUSE_SENSITIVITY = 0.12; // degrees per pixel
 constexpr double RECENTER_DELAY = 1.5; // s without mouse movement (while driving) before the view recentres
@@ -245,23 +244,13 @@ String FPVCamera::_settings_section() const {
 }
 
 void FPVCamera::_load_settings() {
-	Ref<ConfigFile> config;
-	config.instantiate();
-	if (config->load(SETTINGS_PATH) != OK) {
-		set_base_fov(base_fov);
-		return;
-	}
-	set_base_fov(config->get_value("camera", "fov", base_fov));
-	set_seat_offset(config->get_value(_settings_section(), "offset", seat_offset));
+	set_base_fov(settings::load("camera", "fov", base_fov));
+	set_seat_offset(settings::load(_settings_section(), "offset", seat_offset));
 }
 
 void FPVCamera::_save_settings() const {
-	Ref<ConfigFile> config;
-	config.instantiate();
-	config->load(SETTINGS_PATH); // keep other sections; a missing file is fine
-	config->set_value("camera", "fov", base_fov);
-	config->set_value(_settings_section(), "offset", seat_offset);
-	config->save(SETTINGS_PATH);
+	settings::save("camera", "fov", base_fov);
+	settings::save(_settings_section(), "offset", seat_offset);
 }
 
 void FPVCamera::_bind_methods() {

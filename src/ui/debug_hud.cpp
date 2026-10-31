@@ -54,7 +54,7 @@ void DebugHud::_process(double p_delta) {
 				int(car->get_wheel_drive_force(i)), int(car->get_wheel_brake_force(i)));
 	}
 
-	text += "\nW/S throttle/brake   A/D steer   Space handbrake   R reset   T start   V cockpit/chase view   C look back   Z/X look left/right   F2 fly camera   F3 3D gizmos\nClick: mouse look   Esc: release mouse   PgUp/PgDn Home/End seat   -/= FOV";
+	text += "\nW/S throttle/brake   A/D steer   Space handbrake   R reset   T start   V cockpit/chase view   C look back   Z/X look left/right   F2 fly camera   F3 3D gizmos\nClick: mouse look   Esc: release mouse   PgUp/PgDn Home/End seat   -/= FOV\nF4 mirror quality   M on-screen mirror   K hide steering wheel";
 	set_text(text);
 }
 

@@ -25,6 +25,10 @@ public:
 	void reset_upright();
 	void teleport_to_start();
 
+	// The car a node belongs to: the nearest CarController among it and its ancestors.
+	// Cockpit components use this, so they work when dropped anywhere inside any car model.
+	static CarController *find_from(godot::Node *p_node);
+
 	// Telemetry for the HUD and debug gizmos.
 	double get_speed_kmh() const { return get_linear_velocity().length() * 3.6; }
 	double get_forward_speed() const;
@@ -32,6 +36,12 @@ public:
 	double get_brake() const { return brake_input; }
 	double get_steer() const { return steer_input; }
 	bool is_in_reverse() const { return in_reverse; }
+	bool is_handbrake_on() const { return handbrake_input; }
+	// Placeholder engine for the gauges until the real drivetrain (Phase 7): a 5-speed
+	// automatic driven from wheel speed. Gear -1 = reverse, 1..5 = forward.
+	double get_engine_rpm() const { return engine_rpm; }
+	int get_gear() const { return gear; }
+	double get_redline_rpm() const { return REDLINE_RPM; }
 	bool is_abs_active() const { return abs_active; }
 	bool is_tc_active() const { return tc_active; }
 	bool is_esc_active() const { return esc_active; }
@@ -103,6 +113,7 @@ private:
 	void _apply_anti_roll();
 	void _apply_aero();
 	void _update_acceleration(double p_delta);
+	void _update_placeholder_engine(double p_delta);
 	void _stability_control(double p_steer_angle, double p_forward_speed);
 	void _apply_suspension_settings();
 	void _place_at(const godot::Transform3D &p_transform);
@@ -155,4 +166,9 @@ private:
 	godot::Transform3D start_transform;
 	godot::Vector3 last_velocity;
 	godot::Vector3 acceleration;
+
+	static constexpr double IDLE_RPM = 800.0;
+	static constexpr double REDLINE_RPM = 6500.0;
+	double engine_rpm = IDLE_RPM;
+	int gear = 1;
 };

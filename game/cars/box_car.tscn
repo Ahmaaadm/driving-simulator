@@ -61,6 +61,70 @@ height = 0.22
 material = SubResource("StandardMaterial3D_spoke")
 size = Vector3(0.24, 0.08, 0.5)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wheel"]
+albedo_color = Color(0.08, 0.08, 0.09, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wheel_mark"]
+albedo_color = Color(0.8, 0.1, 0.1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_needle"]
+shading_mode = 0
+albedo_color = Color(1, 0.35, 0.1, 1)
+
+[sub_resource type="TorusMesh" id="TorusMesh_rim"]
+material = SubResource("StandardMaterial3D_wheel")
+inner_radius = 0.16
+outer_radius = 0.185
+rings = 48
+ring_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hub"]
+material = SubResource("StandardMaterial3D_wheel")
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.04
+
+[sub_resource type="BoxMesh" id="BoxMesh_spoke_side"]
+material = SubResource("StandardMaterial3D_wheel")
+size = Vector3(0.32, 0.025, 0.03)
+
+[sub_resource type="BoxMesh" id="BoxMesh_spoke_bottom"]
+material = SubResource("StandardMaterial3D_wheel")
+size = Vector3(0.03, 0.025, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wheel_mark"]
+material = SubResource("StandardMaterial3D_wheel_mark")
+size = Vector3(0.025, 0.03, 0.025)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cluster"]
+material = SubResource("StandardMaterial3D_interior")
+size = Vector3(0.32, 0.15, 0.06)
+
+[sub_resource type="BoxMesh" id="BoxMesh_needle"]
+material = SubResource("StandardMaterial3D_needle")
+size = Vector3(0.003, 0.05, 0.002)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_needle_hub"]
+material = SubResource("StandardMaterial3D_interior")
+top_radius = 0.007
+bottom_radius = 0.007
+height = 0.004
+
+[sub_resource type="QuadMesh" id="QuadMesh_rear_mirror"]
+size = Vector2(0.26, 0.07)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rear_mirror_housing"]
+material = SubResource("StandardMaterial3D_interior")
+size = Vector3(0.28, 0.09, 0.03)
+
+[sub_resource type="QuadMesh" id="QuadMesh_side_mirror"]
+size = Vector2(0.16, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_side_mirror_housing"]
+material = SubResource("StandardMaterial3D_interior")
+size = Vector3(0.18, 0.12, 0.04)
+
 [node name="BoxCar" type="CarController"]
 mass = 1300.0
 center_of_mass_mode = 1
@@ -97,7 +161,7 @@ shape = SubResource("BoxShape3D_cabin")
 [node name="Interior" type="Node3D" parent="."]
 
 [node name="Dashboard" type="MeshInstance3D" parent="Interior"]
-position = Vector3(0, 0.9, 0.675)
+position = Vector3(0, 0.85, 0.675)
 mesh = SubResource("BoxMesh_dashboard")
 
 [node name="PillarL" type="MeshInstance3D" parent="Interior"]
@@ -111,6 +175,182 @@ mesh = SubResource("BoxMesh_pillar")
 [node name="RoofEdge" type="MeshInstance3D" parent="Interior"]
 position = Vector3(0, 1.425, 0.6)
 mesh = SubResource("BoxMesh_roof_edge")
+
+[node name="SteeringColumn" type="Node3D" parent="Interior"]
+position = Vector3(0.375, 0.96, 0.55)
+rotation = Vector3(-1.2217, 0, 0)
+
+[node name="SteeringWheel" type="Node3D" parent="Interior/SteeringColumn"]
+
+[node name="SteeringWheelRotator" type="SteeringWheelRotator" parent="Interior/SteeringColumn/SteeringWheel"]
+
+[node name="Rim" type="MeshInstance3D" parent="Interior/SteeringColumn/SteeringWheel"]
+mesh = SubResource("TorusMesh_rim")
+
+[node name="Hub" type="MeshInstance3D" parent="Interior/SteeringColumn/SteeringWheel"]
+mesh = SubResource("CylinderMesh_hub")
+
+[node name="SpokeSides" type="MeshInstance3D" parent="Interior/SteeringColumn/SteeringWheel"]
+mesh = SubResource("BoxMesh_spoke_side")
+
+[node name="SpokeBottom" type="MeshInstance3D" parent="Interior/SteeringColumn/SteeringWheel"]
+position = Vector3(0, 0, -0.09)
+mesh = SubResource("BoxMesh_spoke_bottom")
+
+[node name="TopMark" type="MeshInstance3D" parent="Interior/SteeringColumn/SteeringWheel"]
+position = Vector3(0, 0, 0.172)
+mesh = SubResource("BoxMesh_wheel_mark")
+
+[node name="Cluster" type="MeshInstance3D" parent="Interior"]
+position = Vector3(0.375, 1.03, 0.8)
+mesh = SubResource("BoxMesh_cluster")
+
+[node name="Tachometer" type="GaugeDial" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.078, 0, -0.031)
+radius = 0.058
+max_value = 8000.0
+major_step = 1000.0
+label_every = 1
+label_divisor = 1000.0
+red_from = 6500.0
+unit_text = "x1000 rpm"
+
+[node name="NeedlePivot" type="Node3D" parent="Interior/Cluster/Tachometer"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Interior/Cluster/Tachometer/NeedlePivot"]
+source = 1
+max_value = 8000.0
+
+[node name="Needle" type="MeshInstance3D" parent="Interior/Cluster/Tachometer/NeedlePivot"]
+position = Vector3(0, 0.02, 0)
+mesh = SubResource("BoxMesh_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Interior/Cluster/Tachometer/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_needle_hub")
+
+[node name="Speedometer" type="GaugeDial" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.078, 0, -0.031)
+radius = 0.058
+
+[node name="NeedlePivot" type="Node3D" parent="Interior/Cluster/Speedometer"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Interior/Cluster/Speedometer/NeedlePivot"]
+source = 0
+max_value = 240.0
+
+[node name="Needle" type="MeshInstance3D" parent="Interior/Cluster/Speedometer/NeedlePivot"]
+position = Vector3(0, 0.02, 0)
+mesh = SubResource("BoxMesh_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Interior/Cluster/Speedometer/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_needle_hub")
+
+[node name="DashDisplay" type="DashDisplay" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.028, -0.031)
+pixel_size = 0.00028
+modulate = Color(0.45, 0.85, 1, 1)
+shaded = false
+text = "1
+0"
+font_size = 56
+outline_size = 0
+
+[node name="HandbrakeLight" type="Label3D" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -0.008, -0.031)
+pixel_size = 0.00024
+modulate = Color(0.12, 0.12, 0.12, 1)
+shaded = false
+text = "(P)"
+font_size = 48
+outline_size = 0
+
+[node name="WarningLight" type="WarningLight" parent="Interior/Cluster/HandbrakeLight"]
+kind = 0
+color = Color(1, 0.12, 0.1, 1)
+
+[node name="ABSLight" type="Label3D" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -0.022, -0.031)
+pixel_size = 0.00024
+modulate = Color(0.12, 0.12, 0.12, 1)
+shaded = false
+text = "ABS"
+font_size = 48
+outline_size = 0
+
+[node name="WarningLight" type="WarningLight" parent="Interior/Cluster/ABSLight"]
+kind = 1
+color = Color(1, 0.65, 0, 1)
+
+[node name="TCLight" type="Label3D" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -0.036, -0.031)
+pixel_size = 0.00024
+modulate = Color(0.12, 0.12, 0.12, 1)
+shaded = false
+text = "TC"
+font_size = 48
+outline_size = 0
+
+[node name="WarningLight" type="WarningLight" parent="Interior/Cluster/TCLight"]
+kind = 2
+color = Color(1, 0.65, 0, 1)
+
+[node name="ESCLight" type="Label3D" parent="Interior/Cluster"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -0.05, -0.031)
+pixel_size = 0.00024
+modulate = Color(0.12, 0.12, 0.12, 1)
+shaded = false
+text = "ESC"
+font_size = 48
+outline_size = 0
+
+[node name="WarningLight" type="WarningLight" parent="Interior/Cluster/ESCLight"]
+kind = 3
+color = Color(1, 0.65, 0, 1)
+
+[node name="Mirrors" type="Node3D" parent="."]
+
+[node name="RearMirror" type="MeshInstance3D" parent="Mirrors"]
+position = Vector3(0, 1.32, 0.62)
+rotation = Vector3(0.108, 2.899, 0)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_rear_mirror")
+
+[node name="Housing" type="MeshInstance3D" parent="Mirrors/RearMirror"]
+position = Vector3(0, 0, -0.017)
+mesh = SubResource("BoxMesh_rear_mirror_housing")
+
+[node name="CarMirror" type="CarMirror" parent="Mirrors/RearMirror"]
+fov = 10.0
+
+[node name="MirrorL" type="MeshInstance3D" parent="Mirrors"]
+position = Vector3(0.98, 1.05, 0.75)
+rotation = Vector3(-0.062, -2.842, 0)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_side_mirror")
+
+[node name="Housing" type="MeshInstance3D" parent="Mirrors/MirrorL"]
+position = Vector3(0, 0, -0.022)
+mesh = SubResource("BoxMesh_side_mirror_housing")
+
+[node name="CarMirror" type="CarMirror" parent="Mirrors/MirrorL"]
+fov = 16.0
+
+[node name="MirrorR" type="MeshInstance3D" parent="Mirrors"]
+position = Vector3(-0.98, 1.05, 0.75)
+rotation = Vector3(-0.041, 2.655, 0)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_side_mirror")
+
+[node name="Housing" type="MeshInstance3D" parent="Mirrors/MirrorR"]
+position = Vector3(0, 0, -0.022)
+mesh = SubResource("BoxMesh_side_mirror_housing")
+
+[node name="CarMirror" type="CarMirror" parent="Mirrors/MirrorR"]
+fov = 16.0
 
 [node name="DriverHead" type="Marker3D" parent="."]
 position = Vector3(0.375, 1.15, 0.1)
