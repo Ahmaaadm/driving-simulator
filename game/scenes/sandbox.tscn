@@ -227,6 +227,12 @@ transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.008988857, 0.3, -0.017639
 
 [node name="ChaseCamera" type="ChaseCamera" parent="." unique_id=1162482570 node_paths=PackedStringArray("target")]
 target = NodePath("../BoxCar")
+far = 3000.0
+
+[node name="FPVCamera" type="FPVCamera" parent="." node_paths=PackedStringArray("car", "head", "alternate_camera")]
+car = NodePath("../BoxCar")
+head = NodePath("../BoxCar/DriverHead")
+alternate_camera = NodePath("../ChaseCamera")
 current = true
 far = 3000.0
 

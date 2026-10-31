@@ -36,12 +36,29 @@ Then open the project: `godot -e --path game`, or run it directly with `godot --
 
 ## Sandbox controls
 
-Driving: **W/S** throttle/brake (hold S when stopped to reverse) · **A/D** steer · **Space** handbrake · **R** reset upright · **T** back to start.
-Gamepad: RT/LT throttle/brake, left stick steer, A handbrake, Y reset.
+The game starts in the **cockpit (FPV) view**; **V** switches to the chase camera and back.
 
-Mouse look (chase camera): **click** in the game to capture the mouse and move it to orbit around the car; **Esc** releases it. While driving, the view swings back behind the car after 1.5 s without mouse movement.
+| Keys | Action |
+|---|---|
+| **W / S** | Throttle / brake (hold S when stopped to reverse) |
+| **A / D** | Steer |
+| **Space** | Handbrake |
+| **R / T** | Reset upright / back to start |
+| **Click**, mouse | Mouse look (both views); **Esc** releases the mouse. While driving, the view recentres after 1.5 s |
+| **C / Z / X** | Look back / left / right (cockpit) |
+| **PgUp / PgDn**, **Home / End** | Seat up / down, forward / back (saved per car) |
+| **- / =** | Field of view 40–100° (saved) |
+| **1 / 2 / 3** | ABS / traction control / stability control |
+| **F2** | Debug fly camera (right mouse to look, WASD, Q/E, Shift) |
+| **F3** | 3D debug gizmos |
 
-Assists: **1** ABS · **2** traction control · **3** stability control (ESC). **F3** toggles the 3D debug gizmos:
+Gamepad: RT/LT throttle/brake, left stick steer, A handbrake, Y reset, right-stick click change view, left-stick click look back.
+
+Settings are saved to `user://settings.cfg` (on Linux: `~/.local/share/godot/app_userdata/Driving Simulator/`).
+
+FPV camera tuning (select `FPVCamera` in the Inspector): `head_movement` and `camera_shake` (0–1, default 0.5), `horizon_level`, `look_to_apex`, `speed_fov_boost`.
+
+**F3** toggles the 3D debug gizmos:
 
 | Gizmo | Meaning |
 |---|---|

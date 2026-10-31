@@ -6,6 +6,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "camera/chase_camera.h"
+#include "camera/fpv_camera.h"
 #include "camera/free_camera.h"
 #include "ui/debug_hud.h"
 #include "ui/g_meter.h"
@@ -22,6 +23,7 @@ void initialize_driving_sim_module(ModuleInitializationLevel p_level) {
 	// RUNTIME classes only run their logic in the game, not inside the editor.
 	GDREGISTER_RUNTIME_CLASS(FreeCamera);
 	GDREGISTER_RUNTIME_CLASS(ChaseCamera);
+	GDREGISTER_RUNTIME_CLASS(FPVCamera);
 	GDREGISTER_RUNTIME_CLASS(DebugHud);
 	GDREGISTER_RUNTIME_CLASS(WheelGizmos);
 	GDREGISTER_RUNTIME_CLASS(GMeter);

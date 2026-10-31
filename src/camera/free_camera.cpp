@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/core/object.hpp>
 #include <godot_cpp/core/math.hpp>
 
 using namespace godot;
@@ -25,10 +26,17 @@ void FreeCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
 		if (is_current()) {
 			looking = false;
 			input->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-			clear_current(true); // hands the view back to the other camera
+			// Hand the view back to the camera that was active before.
+			Camera3D *previous = Object::cast_to<Camera3D>(ObjectDB::get_instance(previous_camera));
+			if (previous) {
+				previous->make_current();
+			} else {
+				clear_current(true);
+			}
 		} else {
 			// Start flying from wherever the active camera is.
 			const Camera3D *active = get_viewport()->get_camera_3d();
+			previous_camera = active ? active->get_instance_id() : ObjectID();
 			if (active) {
 				set_global_transform(active->get_global_transform());
 				const Vector3 rotation = get_rotation_degrees();

@@ -1,0 +1,299 @@
+#include "camera/fpv_camera.h"
+
+#include <godot_cpp/classes/config_file.hpp>
+#include <godot_cpp/classes/input.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/input_event_mouse_motion.hpp>
+#include <godot_cpp/core/math.hpp>
+
+#include "vehicle/car_controller.h"
+
+using namespace godot;
+
+namespace {
+constexpr double GRAVITY = 9.81;
+const char *SETTINGS_PATH = "user://settings.cfg";
+
+constexpr double MOUSE_SENSITIVITY = 0.12; // degrees per pixel
+constexpr double RECENTER_DELAY = 1.5; // s without mouse movement (while driving) before the view recentres
+constexpr double RECENTER_MIN_SPEED = 2.0; // m/s
+constexpr double SEAT_STEP = 0.01; // m per key press
+constexpr double SEAT_RANGE = 0.1; // m each way
+constexpr double FOV_STEP = 5.0; // degrees per key press
+
+constexpr double ROAD_SHAKE_PER_KMH = 0.00004; // m at 100% shake (0.5 = the doc's 0.00002)
+constexpr double SHAKE_SPEED = 25.0; // noise samples per second
+constexpr double BUMP_SUSPENSION_SPEED = 0.4; // m/s of suspension travel before a bump kick
+constexpr double IMPACT_ACCELERATION = 30.0; // m/s² (~3 g) in one step before an impact kick
+
+// Critically damped spring towards p_target (same maths as Unity's SmoothDamp).
+Vector3 smooth_damp(const Vector3 &p_current, const Vector3 &p_target, Vector3 &r_velocity, double p_smooth_time, double p_delta) {
+	const double omega = 2.0 / Math::max(p_smooth_time, 0.0001);
+	const double x = omega * p_delta;
+	const double decay = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
+	const Vector3 change = p_current - p_target;
+	const Vector3 temp = (r_velocity + change * omega) * p_delta;
+	r_velocity = (r_velocity - temp * omega) * decay;
+	return p_target + (change + temp) * decay;
+}
+
+double blend(double p_delta, double p_time) {
+	return 1.0 - Math::exp(-p_delta / p_time);
+}
+} // namespace
+
+void FPVCamera::_ready() {
+	// Placed every rendered frame from the car's interpolated transform.
+	set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
+	set_near(0.05); // so a dashboard right in front of the eyes isn't clipped
+
+	noise.instantiate();
+	noise->set_noise_type(FastNoiseLite::TYPE_SIMPLEX_SMOOTH);
+	noise->set_frequency(1.0);
+
+	_load_settings();
+	if (car) {
+		last_velocity = car->get_linear_velocity();
+	}
+}
+
+void FPVCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
+	if (p_event->is_action_pressed("change_view") && alternate_camera) {
+		if (is_current()) {
+			alternate_camera->make_current();
+		} else if (alternate_camera->is_current()) {
+			make_current();
+		}
+		return;
+	}
+	if (!is_current()) {
+		return;
+	}
+	Input *input = Input::get_singleton();
+
+	const Ref<InputEventMouseButton> button = p_event;
+	if (button.is_valid() && button->is_pressed() && button->get_button_index() == MOUSE_BUTTON_LEFT) {
+		input->set_mouse_mode(Input::MOUSE_MODE_CAPTURED);
+		return;
+	}
+	if (p_event->is_action_pressed("ui_cancel")) {
+		input->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
+		return;
+	}
+	const Ref<InputEventMouseMotion> motion = p_event;
+	if (motion.is_valid() && input->get_mouse_mode() == Input::MOUSE_MODE_CAPTURED) {
+		const Vector2 relative = motion->get_relative();
+		mouse_yaw = Math::clamp(mouse_yaw - relative.x * MOUSE_SENSITIVITY, -150.0, 150.0);
+		mouse_pitch = Math::clamp(mouse_pitch - relative.y * MOUSE_SENSITIVITY, -60.0, 50.0);
+		idle_time = 0.0;
+		return;
+	}
+
+	// Seat and FOV adjustment, saved per car.
+	Vector3 seat = seat_offset;
+	if (p_event->is_action_pressed("seat_up", true)) {
+		seat.y += SEAT_STEP;
+	} else if (p_event->is_action_pressed("seat_down", true)) {
+		seat.y -= SEAT_STEP;
+	} else if (p_event->is_action_pressed("seat_forward", true)) {
+		seat.z += SEAT_STEP;
+	} else if (p_event->is_action_pressed("seat_back", true)) {
+		seat.z -= SEAT_STEP;
+	} else if (p_event->is_action_pressed("fov_up", true)) {
+		set_base_fov(base_fov + FOV_STEP);
+		_save_settings();
+		return;
+	} else if (p_event->is_action_pressed("fov_down", true)) {
+		set_base_fov(base_fov - FOV_STEP);
+		_save_settings();
+		return;
+	} else {
+		return;
+	}
+	set_seat_offset(seat);
+	_save_settings();
+}
+
+void FPVCamera::_physics_process(double p_delta) {
+	if (!car) {
+		return;
+	}
+
+	// Impacts: a sudden change of velocity (several g within one step) kicks the camera.
+	const Vector3 velocity = car->get_linear_velocity();
+	const double impact = (velocity - last_velocity).length() / p_delta;
+	last_velocity = velocity;
+	if (impact > IMPACT_ACCELERATION) {
+		bump_energy += (impact - IMPACT_ACCELERATION) * 0.0004;
+	}
+
+	// Bumps: suspension moving fast.
+	const int count = car->get_wheel_count();
+	if (int(last_compression.size()) != count) {
+		last_compression.resize(count);
+		for (int i = 0; i < count; i++) {
+			last_compression[i] = car->get_wheel_compression(i);
+		}
+	}
+	double suspension_speed = 0.0;
+	for (int i = 0; i < count; i++) {
+		const double compression = car->get_wheel_compression(i);
+		suspension_speed = Math::max(suspension_speed, Math::abs(compression - last_compression[i]) / p_delta);
+		last_compression[i] = compression;
+	}
+	if (suspension_speed > BUMP_SUSPENSION_SPEED) {
+		bump_energy += (suspension_speed - BUMP_SUSPENSION_SPEED) * 0.004;
+	}
+	bump_energy = Math::min(bump_energy, 0.05);
+}
+
+void FPVCamera::_process(double p_delta) {
+	if (!car || !head) {
+		return;
+	}
+
+	_update_head_offset(p_delta);
+	_update_look(p_delta);
+	const Vector3 shake = _shake(p_delta);
+
+	const Transform3D car_transform = car->get_global_transform_interpolated();
+	const Vector3 eye = car_transform.xform(head->get_position() + seat_offset + head_offset + shake);
+
+	// The car drives along its +Z, a camera looks along its -Z: turn the car's basis around.
+	Basis basis = car_transform.basis.orthonormalized() * Basis(Vector3(0, 1, 0), Math::PI);
+	const double yaw = apex_yaw + mouse_yaw + glance_yaw;
+	const double pitch = mouse_pitch + nod;
+	basis = basis * Basis::from_euler(Vector3(Math::deg_to_rad(pitch), Math::deg_to_rad(yaw), 0.0));
+
+	// Keep the horizon partly level while the body rolls, like real eyes do.
+	const Vector3 forward = -basis.get_column(2);
+	const Vector3 level_right = forward.cross(Vector3(0, 1, 0));
+	if (level_right.length_squared() > 0.01) {
+		const double roll = basis.get_column(0).signed_angle_to(level_right.normalized(), forward);
+		basis = Basis(forward.normalized(), roll * horizon_level) * basis;
+	}
+
+	set_global_transform(Transform3D(basis, eye));
+	set_fov(base_fov + speed_fov_boost * Math::clamp(car->get_speed_kmh() / 200.0, 0.0, 1.0));
+}
+
+void FPVCamera::_update_head_offset(double p_delta) {
+	// The head is pushed opposite to the car's acceleration: back when accelerating,
+	// forward when braking, toward the outside of a turn.
+	const Vector3 acceleration = car->get_local_acceleration();
+	Vector3 target = (-acceleration * metres_per_acceleration * head_movement).limit_length(max_offset);
+	target.y = Math::clamp(double(target.y), -0.02, 0.02);
+	head_offset = smooth_damp(head_offset, target, head_velocity, head_smooth_time, p_delta);
+
+	// A slight nod: looking down under braking, up under acceleration.
+	const double nod_target = Math::clamp(acceleration.z / GRAVITY, -1.2, 1.2) * nod_per_g * head_movement;
+	nod = Math::lerp(nod, nod_target, blend(p_delta, head_smooth_time));
+}
+
+void FPVCamera::_update_look(double p_delta) {
+	Input *input = Input::get_singleton();
+
+	// Look-to-apex: turn the view a little toward where the car is steering.
+	apex_yaw = Math::lerp(apex_yaw, car->get_steer() * look_to_apex, blend(p_delta, 0.25));
+
+	// Quick glances to check traffic.
+	double glance_target = 0.0;
+	if (is_current()) {
+		if (input->is_action_pressed("look_back")) {
+			glance_target = 180.0;
+		} else if (input->is_action_pressed("look_left")) {
+			glance_target = 80.0;
+		} else if (input->is_action_pressed("look_right")) {
+			glance_target = -80.0;
+		}
+	}
+	glance_yaw = Math::lerp(glance_yaw, glance_target, blend(p_delta, 0.04));
+
+	// Mouse look drifts back to centre once the player lets go while driving.
+	idle_time += p_delta;
+	if (idle_time > RECENTER_DELAY && car->get_linear_velocity().length() > RECENTER_MIN_SPEED) {
+		const double weight = blend(p_delta, 0.4);
+		mouse_yaw = Math::lerp(mouse_yaw, 0.0, weight);
+		mouse_pitch = Math::lerp(mouse_pitch, 0.0, weight);
+	}
+}
+
+Vector3 FPVCamera::_shake(double p_delta) {
+	noise_time += p_delta * SHAKE_SPEED;
+	bump_energy *= Math::exp(-p_delta / 0.12);
+
+	// Road vibration: barely visible at 50 km/h, small at 150 km/h.
+	const double road = car->get_speed_kmh() * ROAD_SHAKE_PER_KMH * camera_shake;
+	const double bump = bump_energy * camera_shake * 2.0;
+	return Vector3(
+			noise->get_noise_2d(noise_time, 0.0) * road,
+			noise->get_noise_2d(0.0, noise_time) * road + noise->get_noise_2d(100.0, noise_time * 1.6) * bump,
+			0.0);
+}
+
+void FPVCamera::set_base_fov(double p_value) {
+	base_fov = Math::clamp(p_value, 40.0, 100.0);
+	set_fov(base_fov);
+}
+
+void FPVCamera::set_seat_offset(const Vector3 &p_value) {
+	seat_offset = p_value.clamp(Vector3(-SEAT_RANGE, -SEAT_RANGE, -SEAT_RANGE), Vector3(SEAT_RANGE, SEAT_RANGE, SEAT_RANGE));
+}
+
+String FPVCamera::_settings_section() const {
+	return "seat_" + (car ? String(car->get_name()) : String("default"));
+}
+
+void FPVCamera::_load_settings() {
+	Ref<ConfigFile> config;
+	config.instantiate();
+	if (config->load(SETTINGS_PATH) != OK) {
+		set_base_fov(base_fov);
+		return;
+	}
+	set_base_fov(config->get_value("camera", "fov", base_fov));
+	set_seat_offset(config->get_value(_settings_section(), "offset", seat_offset));
+}
+
+void FPVCamera::_save_settings() const {
+	Ref<ConfigFile> config;
+	config.instantiate();
+	config->load(SETTINGS_PATH); // keep other sections; a missing file is fine
+	config->set_value("camera", "fov", base_fov);
+	config->set_value(_settings_section(), "offset", seat_offset);
+	config->save(SETTINGS_PATH);
+}
+
+void FPVCamera::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_car", "car"), &FPVCamera::set_car);
+	ClassDB::bind_method(D_METHOD("get_car"), &FPVCamera::get_car);
+	ClassDB::bind_method(D_METHOD("set_head", "head"), &FPVCamera::set_head);
+	ClassDB::bind_method(D_METHOD("get_head"), &FPVCamera::get_head);
+	ClassDB::bind_method(D_METHOD("set_alternate_camera", "camera"), &FPVCamera::set_alternate_camera);
+	ClassDB::bind_method(D_METHOD("get_alternate_camera"), &FPVCamera::get_alternate_camera);
+	ClassDB::bind_method(D_METHOD("set_base_fov", "fov"), &FPVCamera::set_base_fov);
+	ClassDB::bind_method(D_METHOD("get_base_fov"), &FPVCamera::get_base_fov);
+	ClassDB::bind_method(D_METHOD("set_seat_offset", "offset"), &FPVCamera::set_seat_offset);
+	ClassDB::bind_method(D_METHOD("get_seat_offset"), &FPVCamera::get_seat_offset);
+	ClassDB::bind_method(D_METHOD("set_head_movement", "intensity"), &FPVCamera::set_head_movement);
+	ClassDB::bind_method(D_METHOD("get_head_movement"), &FPVCamera::get_head_movement);
+	ClassDB::bind_method(D_METHOD("set_camera_shake", "intensity"), &FPVCamera::set_camera_shake);
+	ClassDB::bind_method(D_METHOD("get_camera_shake"), &FPVCamera::get_camera_shake);
+	ClassDB::bind_method(D_METHOD("set_horizon_level", "amount"), &FPVCamera::set_horizon_level);
+	ClassDB::bind_method(D_METHOD("get_horizon_level"), &FPVCamera::get_horizon_level);
+	ClassDB::bind_method(D_METHOD("set_look_to_apex", "degrees"), &FPVCamera::set_look_to_apex);
+	ClassDB::bind_method(D_METHOD("get_look_to_apex"), &FPVCamera::get_look_to_apex);
+	ClassDB::bind_method(D_METHOD("set_speed_fov_boost", "degrees"), &FPVCamera::set_speed_fov_boost);
+	ClassDB::bind_method(D_METHOD("get_speed_fov_boost"), &FPVCamera::get_speed_fov_boost);
+
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "car", PROPERTY_HINT_NODE_TYPE, "CarController"), "set_car", "get_car");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "head", PROPERTY_HINT_NODE_TYPE, "Node3D"), "set_head", "get_head");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "alternate_camera", PROPERTY_HINT_NODE_TYPE, "Camera3D"), "set_alternate_camera", "get_alternate_camera");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "base_fov", PROPERTY_HINT_RANGE, String::utf8("40,100,1,suffix:°")), "set_base_fov", "get_base_fov");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "seat_offset", PROPERTY_HINT_NONE, "suffix:m"), "set_seat_offset", "get_seat_offset");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "head_movement", PROPERTY_HINT_RANGE, "0,1,0.05"), "set_head_movement", "get_head_movement");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "camera_shake", PROPERTY_HINT_RANGE, "0,1,0.05"), "set_camera_shake", "get_camera_shake");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "horizon_level", PROPERTY_HINT_RANGE, "0,1,0.05"), "set_horizon_level", "get_horizon_level");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "look_to_apex", PROPERTY_HINT_RANGE, String::utf8("0,20,0.5,suffix:°")), "set_look_to_apex", "get_look_to_apex");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed_fov_boost", PROPERTY_HINT_RANGE, String::utf8("0,10,0.5,suffix:°")), "set_speed_fov_boost", "get_speed_fov_boost");
+}
