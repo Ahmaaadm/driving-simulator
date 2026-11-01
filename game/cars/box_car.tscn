@@ -352,6 +352,9 @@ mesh = SubResource("BoxMesh_side_mirror_housing")
 [node name="CarMirror" type="CarMirror" parent="Mirrors/MirrorR"]
 fov = 16.0
 
+[node name="CarAudio" type="CarAudio" parent="."]
+engine_position = Vector3(0, 0.7, 1.5)
+
 [node name="DriverHead" type="Marker3D" parent="."]
 position = Vector3(0.375, 1.15, 0.1)
 

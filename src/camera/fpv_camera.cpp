@@ -46,6 +46,7 @@ void FPVCamera::_ready() {
 	// Placed every rendered frame from the car's interpolated transform.
 	set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
 	set_near(0.05); // so a dashboard right in front of the eyes isn't clipped
+	set_cull_mask_value(20, false); // the driver's own head (DriverBody): we look out of its eyes
 
 	noise.instantiate();
 	noise->set_noise_type(FastNoiseLite::TYPE_SIMPLEX_SMOOTH);
@@ -233,10 +234,13 @@ Vector3 FPVCamera::_shake(double p_delta) {
 	// Road vibration: barely visible at 50 km/h, small at 150 km/h.
 	const double road = car->get_speed_kmh() * ROAD_SHAKE_PER_KMH * camera_shake;
 	const double bump = bump_energy * camera_shake * 2.0;
+	// Drivetrain shudder (tall-gear launch, lugging): a strong low rumble, felt even with little shake.
+	const double judder = car->get_judder() * (0.3 + camera_shake) * 0.006;
 	return Vector3(
 			noise->get_noise_2d(noise_time, 0.0) * road,
-			noise->get_noise_2d(0.0, noise_time) * road + noise->get_noise_2d(100.0, noise_time * 1.6) * bump,
-			0.0);
+			noise->get_noise_2d(0.0, noise_time) * road + noise->get_noise_2d(100.0, noise_time * 1.6) * bump +
+					noise->get_noise_2d(200.0, noise_time * 0.5) * judder,
+			noise->get_noise_2d(300.0, noise_time * 0.5) * judder);
 }
 
 void FPVCamera::set_base_fov(double p_value) {
@@ -246,6 +250,19 @@ void FPVCamera::set_base_fov(double p_value) {
 
 void FPVCamera::set_seat_offset(const Vector3 &p_value) {
 	seat_offset = p_value.clamp(Vector3(-SEAT_RANGE, -SEAT_RANGE, -SEAT_RANGE), Vector3(SEAT_RANGE, SEAT_RANGE, SEAT_RANGE));
+}
+
+void FPVCamera::set_car(CarController *p_car) {
+	car_ref.set(p_car);
+	if (is_inside_tree()) {
+		// Another car (the garage swapped it): its own seat position, fresh head motion.
+		seat_offset = Vector3();
+		set_seat_offset(settings::load(_settings_section(), "offset", seat_offset));
+		head_offset = Vector3();
+		if (p_car) {
+			last_velocity = p_car->get_linear_velocity();
+		}
+	}
 }
 
 String FPVCamera::_settings_section() const {
@@ -260,11 +277,17 @@ String FPVCamera::_settings_section() const {
 
 void FPVCamera::_load_settings() {
 	set_base_fov(settings::load("camera", "fov", base_fov));
+	head_movement = settings::load("camera", "head_movement", head_movement);
+	camera_shake = settings::load("camera", "camera_shake", camera_shake);
+	look_to_apex = settings::load("camera", "look_to_apex", look_to_apex);
 	set_seat_offset(settings::load(_settings_section(), "offset", seat_offset));
 }
 
 void FPVCamera::_save_settings() const {
 	settings::save("camera", "fov", base_fov);
+	settings::save("camera", "head_movement", head_movement);
+	settings::save("camera", "camera_shake", camera_shake);
+	settings::save("camera", "look_to_apex", look_to_apex);
 	settings::save(_settings_section(), "offset", seat_offset);
 }
 
@@ -275,6 +298,7 @@ void FPVCamera::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_head"), &FPVCamera::get_head);
 	ClassDB::bind_method(D_METHOD("set_alternate_camera", "camera"), &FPVCamera::set_alternate_camera);
 	ClassDB::bind_method(D_METHOD("get_alternate_camera"), &FPVCamera::get_alternate_camera);
+	ClassDB::bind_method(D_METHOD("save_settings"), &FPVCamera::save_settings);
 	ClassDB::bind_method(D_METHOD("set_base_fov", "fov"), &FPVCamera::set_base_fov);
 	ClassDB::bind_method(D_METHOD("get_base_fov"), &FPVCamera::get_base_fov);
 	ClassDB::bind_method(D_METHOD("set_seat_offset", "offset"), &FPVCamera::set_seat_offset);

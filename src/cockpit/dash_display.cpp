@@ -15,6 +15,10 @@ void DashDisplay::_process(double p_delta) {
 	if (!car) {
 		return;
 	}
+	if (!car->is_ignition_on()) {
+		set_text(""); // the display has no power
+		return;
+	}
 	const int gear = car->get_gear();
 	const String gear_text = gear < 0 ? String("R") : String::num_int64(gear);
 	set_text(vformat("%s\n%d", gear_text, int(Math::round(car->get_speed_kmh()))));

@@ -27,13 +27,15 @@ public:
 	void _physics_process(double p_delta) override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
-	void set_car(CarController *p_car) { car_ref.set(p_car); }
+	void set_car(CarController *p_car); // also loads that car's saved seat position
 	CarController *get_car() const { return car_ref.get(); }
 	void set_head(godot::Node3D *p_head) { head_ref.set(p_head); }
 	godot::Node3D *get_head() const { return head_ref.get(); }
 	void set_alternate_camera(godot::Camera3D *p_camera) { alternate_camera_ref.set(p_camera); }
 	godot::Camera3D *get_alternate_camera() const { return alternate_camera_ref.get(); }
 
+	// Saves FOV, head movement, shake, look-to-apex and the seat position (the menu calls this).
+	void save_settings() const { _save_settings(); }
 	void set_base_fov(double p_value);
 	double get_base_fov() const { return base_fov; }
 	void set_seat_offset(const godot::Vector3 &p_value);

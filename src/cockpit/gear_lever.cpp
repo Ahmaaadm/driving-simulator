@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/core/math.hpp>
 
+#include "cockpit/mesh_split.h"
 #include "vehicle/car_controller.h"
 
 using namespace godot;
@@ -35,44 +36,12 @@ void GearLever::_setup() {
 			continue;
 		}
 
-		// Split the mesh by triangle: above split_height moves with the lever, below stays put.
-		const Ref<Mesh> source = part->get_mesh();
-		const Transform3D to_car = car_inverse * part->get_global_transform();
+		// Only the part above split_height moves with the lever; the boot below stays put.
 		Ref<ArrayMesh> moving_mesh;
-		moving_mesh.instantiate();
 		Ref<ArrayMesh> still_mesh;
-		still_mesh.instantiate();
-		for (int s = 0; s < source->get_surface_count(); s++) {
-			const Array arrays = source->surface_get_arrays(s);
-			const PackedVector3Array vertices = arrays[Mesh::ARRAY_VERTEX];
-			PackedInt32Array indices = arrays[Mesh::ARRAY_INDEX];
-			if (indices.is_empty()) {
-				for (int i = 0; i < vertices.size(); i++) {
-					indices.push_back(i);
-				}
-			}
-			PackedInt32Array upper;
-			PackedInt32Array lower;
-			for (int t = 0; t + 2 < indices.size(); t += 3) {
-				const double centre_height = (to_car.xform(vertices[indices[t]]).y + to_car.xform(vertices[indices[t + 1]]).y +
-													 to_car.xform(vertices[indices[t + 2]]).y) / 3.0;
-				PackedInt32Array &target = centre_height > split_height ? upper : lower;
-				target.push_back(indices[t]);
-				target.push_back(indices[t + 1]);
-				target.push_back(indices[t + 2]);
-			}
-			for (const bool moving : { true, false }) {
-				const PackedInt32Array &triangles = moving ? upper : lower;
-				if (triangles.is_empty()) {
-					continue;
-				}
-				Array surface = arrays.duplicate();
-				surface[Mesh::ARRAY_INDEX] = triangles;
-				Ref<ArrayMesh> &target = moving ? moving_mesh : still_mesh;
-				target->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, surface);
-				target->surface_set_material(target->get_surface_count() - 1, source->surface_get_material(s));
-			}
-		}
+		const double height = split_height;
+		split_mesh(part->get_mesh(), car_inverse * part->get_global_transform(),
+				[height](const Vector3 &p_centre) { return p_centre.y > height; }, moving_mesh, still_mesh);
 
 		MeshInstance3D *moving_part = memnew(MeshInstance3D);
 		moving_part->set_name(String(part->get_name()) + "_moving");
@@ -85,16 +54,30 @@ void GearLever::_setup() {
 }
 
 Vector2 GearLever::_gate_position(int p_gear) const {
-	const String name = p_gear < 0 ? String("R") : String::num_int64(p_gear);
+	// Names this gear can have in the pattern: "R", the number, and for an automatic's
+	// selector "D" (any forward gear), "N" and "P" (neutral, parked with the engine off).
+	PackedStringArray names;
+	if (p_gear < 0) {
+		names.push_back("R");
+	} else if (p_gear == 0) {
+		names.push_back(car && !car->is_engine_running() ? "P" : "N");
+		names.push_back("N");
+	} else {
+		names.push_back(String::num_int64(p_gear));
+		names.push_back("D");
+	}
 	const PackedStringArray rows = pattern.split("/");
-	for (int r = 0; r < rows.size(); r++) {
-		const PackedStringArray columns = rows[r].split(",");
-		for (int c = 0; c < columns.size(); c++) {
-			if (columns[c].strip_edges() == name) {
-				// Columns centred on the neutral line; the top row is pushed forward.
-				const double column = c - (columns.size() - 1) * 0.5;
-				const double row = rows.size() == 1 ? 0.0 : (r == 0 ? 1.0 : (r == rows.size() - 1 ? -1.0 : 0.0));
-				return Vector2(column, row);
+	for (const String &name : names) {
+		for (int r = 0; r < rows.size(); r++) {
+			const PackedStringArray columns = rows[r].split(",");
+			for (int c = 0; c < columns.size(); c++) {
+				if (columns[c].strip_edges() == name) {
+					// Columns centred on the neutral line; rows spread from +1 (top, pushed
+					// forward) to -1 (bottom, pulled back).
+					const double column = c - (columns.size() - 1) * 0.5;
+					const double row = rows.size() == 1 ? 0.0 : 1.0 - 2.0 * r / (rows.size() - 1);
+					return Vector2(column, row);
+				}
 			}
 		}
 	}

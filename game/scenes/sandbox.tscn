@@ -2,6 +2,7 @@
 
 [ext_resource type="Shader" uid="uid://bcs8r2vflatsl" path="res://materials/grid.gdshader" id="1_grid"]
 [ext_resource type="PackedScene" path="res://cars/ae92.tscn" id="2_car"]
+[ext_resource type="PackedScene" path="res://cars/s_class.tscn" id="3_sclass"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
 sky_horizon_color = Color(0.66, 0.72, 0.8, 1)
@@ -16,6 +17,12 @@ sky = SubResource("Sky_main")
 ambient_light_source = 3
 reflected_light_source = 2
 tonemap_mode = 2
+ssao_enabled = true
+ssao_radius = 0.6
+ssao_intensity = 1.5
+ssil_enabled = true
+ssil_radius = 2.0
+ssil_intensity = 1.2
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
 render_priority = 0
@@ -222,31 +229,32 @@ shape = SubResource("CylinderShape3D_post")
 transform = Transform3D(1, 0, 0, 0, 0.9689124, 0.24740396, 0, -0.24740396, 0.9689124, 0, 4, 10)
 far = 3000.0
 
-[node name="Car" parent="." unique_id=1544674819 instance=ExtResource("2_car")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.008988857, 0.3, -0.017639875)
+[node name="Garage" type="Garage" parent="."]
+cars = [ExtResource("2_car"), ExtResource("3_sclass")]
+car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mercedes-Benz S600 W140 (6.0 V12)")
+users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/GMeter"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
+chase_camera = NodePath("../ChaseCamera")
+fpv_camera = NodePath("../FPVCamera")
+virtual_mirror = NodePath("../HUD/VirtualMirror")
+spawn = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.14718008, 1.3505511, 0.01847446)
 
-[node name="ChaseCamera" type="ChaseCamera" parent="." unique_id=1162482570 node_paths=PackedStringArray("target")]
-target = NodePath("../Car")
+[node name="ChaseCamera" type="ChaseCamera" parent="." unique_id=1162482570 ]
 far = 3000.0
 
-[node name="FPVCamera" type="FPVCamera" parent="." unique_id=1103482467 node_paths=PackedStringArray("car", "head", "alternate_camera")]
-car = NodePath("../Car")
-head = NodePath("../Car/DriverHead")
+[node name="FPVCamera" type="FPVCamera" parent="." unique_id=1103482467 node_paths=PackedStringArray("alternate_camera")]
 alternate_camera = NodePath("../ChaseCamera")
 current = true
 far = 3000.0
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1754630016]
 
-[node name="DebugHud" type="DebugHud" parent="HUD" unique_id=391013338 node_paths=PackedStringArray("car")]
-car = NodePath("../../Car")
+[node name="DebugHud" type="DebugHud" parent="HUD" unique_id=391013338]
 offset_left = 16.0
 offset_top = 12.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 
-[node name="VirtualMirror" type="VirtualMirror" parent="HUD" unique_id=1869692193 node_paths=PackedStringArray("mirror")]
-mirror = NodePath("../../Car/Model/Sketchfab_model/50e1f5614fba4dd49c3a7b73fe2b4d70_fbx/RootNode/COCKPIT_HR/RoofHatch_Door_034/RoofHatch_Door_034_mirror_0/CarMirror")
+[node name="VirtualMirror" type="VirtualMirror" parent="HUD" unique_id=1869692193 ]
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
@@ -256,8 +264,32 @@ offset_right = 220.0
 offset_bottom = 112.0
 grow_horizontal = 2
 
-[node name="GMeter" type="GMeter" parent="HUD" unique_id=999440843 node_paths=PackedStringArray("car")]
-car = NodePath("../../Car")
+[node name="StatusHint" type="StatusHint" parent="HUD" unique_id=886377398]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -90.0
+offset_right = 400.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="Speedometer" type="Speedometer" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GMeter" type="GMeter" parent="HUD" unique_id=999440843]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -267,5 +299,17 @@ offset_right = 196.0
 offset_bottom = -16.0
 grow_vertical = 0
 
-[node name="WheelGizmos" type="WheelGizmos" parent="." unique_id=749515687 node_paths=PackedStringArray("car")]
-car = NodePath("../Car")
+[node name="WheelGizmos" type="WheelGizmos" parent="." unique_id=749515687]
+
+[node name="TimeOfDay" type="TimeOfDay" parent="." node_paths=PackedStringArray("sun", "world")]
+sun = NodePath("../Sun")
+world = NodePath("../WorldEnvironment")
+
+[node name="GameMenu" type="GameMenu" parent="." unique_id=861854480 node_paths=PackedStringArray("fpv_camera", "info_panel", "gizmos", "virtual_mirror", "speedometer", "time_of_day", "garage")]
+fpv_camera = NodePath("../FPVCamera")
+info_panel = NodePath("../HUD/DebugHud")
+gizmos = NodePath("../WheelGizmos")
+virtual_mirror = NodePath("../HUD/VirtualMirror")
+speedometer = NodePath("../HUD/Speedometer")
+time_of_day = NodePath("../TimeOfDay")
+garage = NodePath("../Garage")

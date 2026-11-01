@@ -17,9 +17,26 @@ constexpr double MIN_DOOR_MIRROR_OFFSET = 0.5; // m from the centre line: furthe
 constexpr double DOOR_MIRROR_OUTWARD = 0.15; // door mirrors look this far outward per metre back
 } // namespace
 
-void CarMirror::_ready() {
+MeshInstance3D *CarMirror::_glass() const {
+	// The glass mesh is the parent, or the piece a PartCutter parent cut out of a merged mesh.
 	MeshInstance3D *glass = Object::cast_to<MeshInstance3D>(get_parent());
-	ERR_FAIL_NULL_MSG(glass, "CarMirror must be a child of the mirror glass MeshInstance3D.");
+	if (!glass && get_parent()) {
+		glass = Object::cast_to<MeshInstance3D>(get_parent()->get_node_or_null("Piece"));
+	}
+	return glass;
+}
+
+void CarMirror::_ready() {
+	if (!Object::cast_to<MeshInstance3D>(get_parent())) {
+		call_deferred("_setup"); // under a PartCutter: its piece is cut after we are ready
+		return;
+	}
+	_setup();
+}
+
+void CarMirror::_setup() {
+	MeshInstance3D *glass = _glass();
+	ERR_FAIL_NULL_MSG(glass, "CarMirror must be a child of the mirror glass MeshInstance3D (or of a PartCutter).");
 	car = CarController::find_from(this);
 	const Transform3D car_inverse = car ? car->get_global_transform().affine_inverse() : Transform3D();
 	ERR_FAIL_COND_MSG(!_measure_glass(car_inverse * glass->get_global_transform()), "CarMirror: the glass mesh has no backward-facing surface.");
@@ -70,7 +87,7 @@ void CarMirror::_ready() {
 }
 
 bool CarMirror::_measure_glass(const Transform3D &p_glass_to_car) {
-	const MeshInstance3D *glass = Object::cast_to<MeshInstance3D>(get_parent());
+	const MeshInstance3D *glass = _glass();
 	const Ref<Mesh> mesh = glass->get_mesh();
 	if (mesh.is_null()) {
 		return false;
@@ -121,7 +138,7 @@ bool CarMirror::_measure_glass(const Transform3D &p_glass_to_car) {
 }
 
 Ref<ArrayMesh> CarMirror::_build_surface(const Transform3D &p_glass_to_car) const {
-	const MeshInstance3D *glass = Object::cast_to<MeshInstance3D>(get_parent());
+	const MeshInstance3D *glass = _glass();
 	const Ref<Mesh> source = glass->get_mesh();
 	// The lift is in car metres; the glass's own space may be scaled.
 	const Vector3 lift = p_glass_to_car.affine_inverse().basis.xform(normal * SURFACE_LIFT);
@@ -211,6 +228,7 @@ void CarMirror::_apply_quality() {
 }
 
 void CarMirror::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("_setup"), &CarMirror::_setup);
 	ClassDB::bind_method(D_METHOD("get_texture"), &CarMirror::get_texture);
 	ClassDB::bind_method(D_METHOD("set_always_render", "enabled"), &CarMirror::set_always_render);
 	ClassDB::bind_method(D_METHOD("get_always_render"), &CarMirror::get_always_render);

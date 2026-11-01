@@ -51,6 +51,8 @@ protected:
 	static void _bind_methods();
 
 private:
+	void _setup();
+	godot::MeshInstance3D *_glass() const;
 	bool _measure_glass(const godot::Transform3D &p_glass_to_car);
 	godot::Ref<godot::ArrayMesh> _build_surface(const godot::Transform3D &p_glass_to_car) const;
 	void _apply_quality();

@@ -6,8 +6,6 @@
 using namespace godot;
 
 void VirtualMirror::_ready() {
-	CarMirror *mirror = mirror_ref.get();
-	ERR_FAIL_NULL_MSG(mirror, "VirtualMirror needs a CarMirror to show.");
 	set_expand_mode(EXPAND_IGNORE_SIZE);
 	set_stretch_mode(STRETCH_SCALE);
 	set_flip_h(true); // a mirror shows the scene reversed

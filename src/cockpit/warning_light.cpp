@@ -2,6 +2,7 @@
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/label3d.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/core/math.hpp>
 
 #include "vehicle/car_controller.h"
@@ -12,6 +13,7 @@ namespace {
 constexpr double BULB_CHECK_SECONDS = 1.5;
 constexpr double BLINK_HZ = 4.0;
 const Color DARK(0.12, 0.12, 0.12);
+const Color DARK_LABEL(0.04, 0.04, 0.045); // an unlit lamp's print is barely visible
 } // namespace
 
 void WarningLight::_ready() {
@@ -19,6 +21,20 @@ void WarningLight::_ready() {
 	target = get_parent();
 	ERR_FAIL_NULL_MSG(car, "WarningLight must be inside a CarController.");
 
+	// A model's own lamp with its symbol printed in a texture (e.g. indicator arrows): keep the
+	// texture and make the symbol glow. Plain meshes get a flat glowing colour instead.
+	if (MeshInstance3D *mesh = Object::cast_to<MeshInstance3D>(target)) {
+		Ref<StandardMaterial3D> original = mesh->get_active_material(0);
+		if (original.is_valid() && original->get_texture(BaseMaterial3D::TEXTURE_ALBEDO).is_valid()) {
+			lit_material = original->duplicate();
+			lit_material->set_feature(BaseMaterial3D::FEATURE_EMISSION, true);
+			lit_material->set_emission(color);
+			lit_material->set_texture(BaseMaterial3D::TEXTURE_EMISSION, original->get_texture(BaseMaterial3D::TEXTURE_ALBEDO));
+			lit_material->set_emission_energy_multiplier(1.6);
+			keep_texture = true;
+			return;
+		}
+	}
 	lit_material.instantiate();
 	lit_material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
 	lit_material->set_albedo(color);
@@ -34,7 +50,24 @@ void WarningLight::_process(double p_delta) {
 }
 
 bool WarningLight::_is_lit() const {
-	if (time < BULB_CHECK_SECONDS) {
+	// These run off the lighting circuit, so they work without the ignition.
+	switch (kind) {
+		case KIND_INDICATOR_LEFT:
+			return car->is_indicator_lit(true);
+		case KIND_INDICATOR_RIGHT:
+			return car->is_indicator_lit(false);
+		case KIND_HEADLIGHTS:
+			return car->are_headlights_on() && !car->is_high_beam_on();
+		case KIND_HIGH_BEAM:
+			return car->is_high_beam_on();
+		default:
+			break;
+	}
+	// Dark with the ignition off; every bulb lights for a moment when it comes on.
+	if (!car->is_ignition_on()) {
+		return false;
+	}
+	if (car->get_ignition_time() < BULB_CHECK_SECONDS) {
 		return true;
 	}
 
@@ -55,6 +88,12 @@ bool WarningLight::_is_lit() const {
 			enabled = car->get_esc_enabled();
 			active = car->is_esc_active();
 			break;
+		case KIND_CHARGE:
+		case KIND_OIL:
+		case KIND_CHECK_ENGINE:
+			return !car->is_engine_running(); // no alternator charge / oil pressure yet
+		default:
+			break;
 	}
 	if (!enabled) {
 		return true;
@@ -69,9 +108,10 @@ void WarningLight::_show(bool p_lit) {
 	shown = int(p_lit);
 
 	if (Label3D *label = Object::cast_to<Label3D>(target)) {
-		label->set_modulate(p_lit ? color : DARK);
+		label->set_modulate(p_lit ? color : DARK_LABEL);
 	} else if (GeometryInstance3D *geometry = Object::cast_to<GeometryInstance3D>(target)) {
-		geometry->set_material_override(p_lit ? lit_material : dark_material);
+		// With the model's texture kept, unlit simply means its own material.
+		geometry->set_material_override(p_lit ? lit_material : (keep_texture ? Ref<StandardMaterial3D>() : dark_material));
 	}
 }
 
@@ -81,11 +121,18 @@ void WarningLight::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_color", "color"), &WarningLight::set_color);
 	ClassDB::bind_method(D_METHOD("get_color"), &WarningLight::get_color);
 
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Handbrake,ABS,Traction control,Stability control"), "set_kind", "get_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Handbrake,ABS,Traction control,Stability control,Indicator left,Indicator right,Headlights,High beam,Charge (battery),Oil pressure,Check engine"), "set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "color"), "set_color", "get_color");
 
 	BIND_ENUM_CONSTANT(KIND_HANDBRAKE);
 	BIND_ENUM_CONSTANT(KIND_ABS);
 	BIND_ENUM_CONSTANT(KIND_TRACTION_CONTROL);
 	BIND_ENUM_CONSTANT(KIND_STABILITY_CONTROL);
+	BIND_ENUM_CONSTANT(KIND_INDICATOR_LEFT);
+	BIND_ENUM_CONSTANT(KIND_INDICATOR_RIGHT);
+	BIND_ENUM_CONSTANT(KIND_HEADLIGHTS);
+	BIND_ENUM_CONSTANT(KIND_HIGH_BEAM);
+	BIND_ENUM_CONSTANT(KIND_CHARGE);
+	BIND_ENUM_CONSTANT(KIND_OIL);
+	BIND_ENUM_CONSTANT(KIND_CHECK_ENGINE);
 }

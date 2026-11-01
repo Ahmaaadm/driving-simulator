@@ -6,6 +6,7 @@
 #include <godot_cpp/core/math.hpp>
 
 #include "camera/free_camera.h"
+#include "core/settings.h"
 
 using namespace godot;
 
@@ -19,6 +20,24 @@ constexpr double SLIP_LIMIT = 0.9;
 
 constexpr double ESC_GAIN = 30000.0; // N of brake per rad/s of yaw-rate error
 constexpr double ESC_MAX_FORCE = 8000.0; // N
+constexpr double ESC_HANDBRAKE_PAUSE = 0.7; // s after the handbrake: a handbrake turn is on purpose
+constexpr double JUDDER_FORCE = 900.0; // N of fore-aft shudder at full judder
+constexpr double JUDDER_HZ = 11.0;
+
+// What each drive mode changes on top of the car's own tuning.
+struct ModeTuning {
+	double torque_scale; // engine torque multiplier
+	bool sport_shifting; // automatic revs higher before shifting
+	double rear_grip_scale;
+	double handbrake_grip_scale; // rear grip while the handbrake locks the rear wheels
+	double extra_lock; // degrees of steering lock added at standstill
+	double extra_high_speed_lock; // degrees added at speed
+};
+constexpr ModeTuning MODE_TUNING[] = {
+	{ 1.0, false, 1.0, 0.5, 0.0, 0.0 }, // road
+	{ 1.25, true, 1.0, 0.4, 0.0, 3.0 }, // sport
+	{ 1.2, true, 0.85, 0.3, 12.0, 7.0 }, // drift
+};
 } // namespace
 
 void CarController::_ready() {
@@ -71,6 +90,11 @@ void CarController::_ready() {
 
 	_apply_suspension_settings();
 	start_transform = get_global_transform();
+	set_engine_running(engine_running_at_start);
+	_load_settings();
+	if (!engine_running_at_start) {
+		drivetrain.select_neutral(); // parked: engine off, gearbox in N
+	}
 }
 
 void CarController::_process(double p_delta) {
@@ -106,38 +130,7 @@ void CarController::_physics_process(double p_delta) {
 	_apply_anti_roll();
 	_apply_aero();
 	_update_acceleration(p_delta);
-	_update_placeholder_engine(p_delta);
-}
-
-void CarController::_update_placeholder_engine(double p_delta) {
-	// Only drives the tachometer and gear display; Phase 7 replaces it with a real engine.
-	static constexpr double RATIOS[] = { 3.6, 2.1, 1.4, 1.0, 0.8 };
-	static constexpr int GEAR_COUNT = 5;
-	static constexpr double REVERSE_RATIO = 3.4;
-	static constexpr double FINAL_DRIVE = 3.9;
-
-	const double radius = wheels.is_empty() ? 0.32 : double(wheels[0].node->get_radius());
-	const double wheel_rpm = Math::abs(get_forward_speed()) / (Math::TAU * radius) * 60.0;
-
-	if (in_reverse) {
-		gear = -1;
-	} else {
-		gear = Math::max(gear, 1);
-		const double rpm_in_gear = wheel_rpm * RATIOS[gear - 1] * FINAL_DRIVE;
-		// Shift late under full throttle, early when cruising.
-		const double upshift_rpm = Math::lerp(2500.0, 0.9 * REDLINE_RPM, throttle_input);
-		if (gear < GEAR_COUNT && rpm_in_gear > upshift_rpm) {
-			gear++;
-		} else if (gear > 1 && wheel_rpm * RATIOS[gear - 2] * FINAL_DRIVE < upshift_rpm * 0.7) {
-			gear--;
-		}
-	}
-
-	const double ratio = gear < 0 ? REVERSE_RATIO : RATIOS[gear - 1];
-	// Near standstill the clutch slips, so the throttle lifts the revs above idle.
-	const double slip_rpm = IDLE_RPM + throttle_input * 2000.0 * Math::clamp(1.0 - wheel_rpm / 150.0, 0.0, 1.0);
-	const double target = Math::clamp(Math::max(wheel_rpm * ratio * FINAL_DRIVE, slip_rpm), IDLE_RPM, REDLINE_RPM);
-	engine_rpm = Math::lerp(engine_rpm, target, 1.0 - Math::exp(-p_delta / 0.08));
+	_update_rumble();
 }
 
 CarController *CarController::find_from(Node *p_node) {
@@ -233,51 +226,60 @@ double CarController::get_body_slip_angle() const {
 }
 
 void CarController::_read_input(double p_delta) {
-	Input *input = Input::get_singleton();
-
 	// The debug fly camera uses the same keys, so the car ignores input while it is active.
 	const bool has_control = Object::cast_to<FreeCamera>(get_viewport()->get_camera_3d()) == nullptr;
+	input.update(p_delta, has_control);
+	controls = input.get_state();
 
-	double throttle_target = 0.0;
-	double brake_target = 0.0;
-	double steer_target = 0.0;
-	handbrake_input = false;
-	if (has_control) {
-		throttle_target = input->get_action_strength("throttle");
-		brake_target = input->get_action_strength("brake");
-		steer_target = input->get_axis("steer_right", "steer_left");
-		handbrake_input = input->is_action_pressed("handbrake");
-
-		if (input->is_action_just_pressed("reset_car")) {
-			reset_upright();
-		}
-		if (input->is_action_just_pressed("teleport_start")) {
-			teleport_to_start();
-		}
-		if (input->is_action_just_pressed("toggle_abs")) {
-			abs_enabled = !abs_enabled;
-		}
-		if (input->is_action_just_pressed("toggle_tc")) {
-			tc_enabled = !tc_enabled;
-		}
-		if (input->is_action_just_pressed("toggle_esc")) {
-			esc_enabled = !esc_enabled;
-		}
+	if (controls.reset) {
+		reset_upright();
 	}
+	if (controls.teleport) {
+		teleport_to_start();
+	}
+	_update_key(p_delta);
+	handbrake_release_time = controls.handbrake ? 0.0 : handbrake_release_time + p_delta;
+	ignition_time = ignition ? ignition_time + p_delta : 0.0;
+	// Coolant: the thermostat holds ~90 °C once warm; a running engine gets there in a few
+	// minutes (faster when worked hard), a stopped one cools back toward the air temperature.
+	if (drivetrain.is_running()) {
+		const double heat = 1.0 + 2.0 * Math::clamp(drivetrain.get_rpm() / 4000.0, 0.0, 1.0);
+		coolant_temp = Math::move_toward(coolant_temp, 90.0, heat * 0.35 * p_delta);
+	} else {
+		coolant_temp = Math::move_toward(coolant_temp, 20.0, 0.05 * p_delta);
+	}
+	_update_body(p_delta, controls);
+}
 
-	throttle_input = Math::move_toward(throttle_input, throttle_target, pedal_speed * p_delta);
-	brake_input = Math::move_toward(brake_input, brake_target, pedal_speed * p_delta);
+void CarController::_update_body(double p_delta, const CarInput::State &p_controls) {
+	CarBody::Inputs inputs;
+	inputs.ignition = ignition;
+	inputs.steer = p_controls.steer;
+	inputs.brake = p_controls.brake;
+	inputs.reverse_gear = drivetrain.get_gear() < 0;
+	inputs.speed = get_linear_velocity().length();
+	body.update(p_delta, p_controls, inputs);
+}
 
-	// Steering returns to centre faster than it turns in.
-	const bool returning = Math::abs(steer_target) < Math::abs(steer_input) || steer_target * steer_input < 0.0;
-	const double steer_rate = returning ? steer_return_speed : steer_speed;
-	steer_input = Math::move_toward(steer_input, steer_target, steer_rate * p_delta);
+void CarController::toggle_opening(int p_opening) {
+	CarInput::State press;
+	press.driver_window = p_opening == CarBody::OPENING_DRIVER_WINDOW;
+	press.passenger_window = p_opening == CarBody::OPENING_PASSENGER_WINDOW;
+	press.bonnet = p_opening == CarBody::OPENING_BONNET;
+	press.trunk = p_opening == CarBody::OPENING_TRUNK;
+	press.steer = controls.steer;
+	press.brake = controls.brake;
+	press.horn = controls.horn;
+	_update_body(0.0, press);
 }
 
 void CarController::_update_compression() {
 	const Transform3D transform = get_global_transform();
 	const Vector3 up = transform.basis.get_column(1);
+	const double delta = get_physics_process_delta_time();
+	max_suspension_speed = 0.0;
 	for (Wheel &wheel : wheels) {
+		const double previous = wheel.compression;
 		const double rest = wheel.node->get_suspension_rest_length();
 		if (!wheel.node->is_in_contact()) {
 			wheel.compression = 0.0;
@@ -288,6 +290,7 @@ void CarController::_update_compression() {
 		const double length = (transform.xform(wheel.mount) - wheel.node->get_contact_point()).dot(up) - wheel.node->get_radius();
 		wheel.compression = Math::clamp(rest - length, 0.0, double(wheel.node->get_suspension_travel()));
 		wheel.length = rest - wheel.compression;
+		max_suspension_speed = Math::max(max_suspension_speed, Math::abs(wheel.compression - previous) / delta);
 	}
 }
 
@@ -295,25 +298,63 @@ void CarController::_apply_wheel_forces(double p_delta) {
 	const double forward_speed = get_forward_speed();
 	const double speed = get_linear_velocity().length();
 
-	// Simple automatic reverse until the gearbox exists (Phase 7):
-	// holding brake while stopped drives backwards, holding throttle while reversing goes forward again.
-	if (!in_reverse && brake_input > 0.1 && throttle_input < 0.1 && forward_speed < 0.5) {
+	const ModeTuning &mode = MODE_TUNING[drive_mode];
+
+	// Automatic: holding brake while stopped backs up, holding throttle while reversing goes
+	// forward again. Manual gearboxes simply have a reverse gear.
+	const bool automatic = drivetrain.mode == Drivetrain::MODE_AUTOMATIC;
+	if (!automatic || drivetrain.is_selector_neutral()) {
+		in_reverse = drivetrain.get_gear() < 0;
+	} else if (!in_reverse && controls.brake > 0.1 && controls.throttle < 0.1 && forward_speed < 0.5) {
 		in_reverse = true;
-	} else if (in_reverse && throttle_input > 0.1 && brake_input < 0.1 && forward_speed > -0.5) {
+	} else if (in_reverse && controls.throttle > 0.1 && controls.brake < 0.1 && forward_speed > -0.5) {
 		in_reverse = false;
 	}
-	const double drive_pedal = in_reverse ? brake_input : throttle_input;
-	const double brake_pedal = in_reverse ? throttle_input : brake_input;
+	const bool pedals_swapped = automatic && in_reverse;
+	double drive_pedal = pedals_swapped ? controls.brake : controls.throttle;
+	if (speed_limit_kmh > 0.0 && forward_speed > 0.0) {
+		drive_pedal *= Math::clamp((speed_limit_kmh - forward_speed * 3.6) / 4.0, 0.0, 1.0);
+	}
+	const double brake_pedal = pedals_swapped ? controls.throttle : controls.brake;
 
-	// Constant force at low speed, constant power at high speed.
-	double drive_force = drive_pedal * Math::min(max_drive_force, max_power / Math::max(speed, 1.0));
-	if (in_reverse) {
-		drive_force *= -reverse_ratio;
+	// Engine and gearbox.
+	Drivetrain::Controls drive_controls;
+	// While the automatic is still swapping between D and R, don't drive the wrong way.
+	drive_controls.throttle = automatic && in_reverse != (drivetrain.get_gear() < 0) ? 0.0 : drive_pedal;
+	drive_controls.clutch = controls.clutch;
+	drive_controls.shift_up = controls.shift_up;
+	drive_controls.shift_down = controls.shift_down;
+	drive_controls.select_gear = controls.select_gear;
+	drive_controls.want_reverse = in_reverse;
+	const double radius = wheels.is_empty() ? 0.3 : double(wheels[0].node->get_radius());
+	const double wheel_rpm = forward_speed / (Math::TAU * radius) * 60.0;
+	drivetrain.torque_scale = mode.torque_scale;
+	drivetrain.sport_shifting = mode.sport_shifting;
+	double drive_force = drivetrain.update(p_delta, drive_controls, wheel_rpm, radius);
+
+	// Drivetrain shudder (pulling away in a tall gear, lugging): shake the body fore and aft.
+	judder_phase = Math::fmod(judder_phase + Math::TAU * JUDDER_HZ * p_delta, Math::TAU);
+	if (drivetrain.get_judder() > 0.01) {
+		const Basis basis = get_global_basis();
+		apply_central_force(basis.get_column(2) * drivetrain.get_judder() * JUDDER_FORCE * Math::sin(judder_phase));
+		apply_force(basis.get_column(1) * drivetrain.get_judder() * JUDDER_FORCE * 0.4 * Math::sin(judder_phase * 1.7),
+				basis.xform(Vector3(0, 0, 1.5)));
 	}
 
-	// Less steering lock at speed so the keyboard isn't twitchy.
-	const double speed_factor = Math::clamp(speed * 3.6 / steer_reduction_speed, 0.0, 1.0);
-	const double steer_angle = steer_input * Math::deg_to_rad(Math::lerp(max_steer_angle, high_speed_steer_angle, speed_factor));
+	// Less steering lock at speed so keyboard and gamepad aren't twitchy; a real wheel stays 1:1.
+	const double lock = max_steer_angle + mode.extra_lock;
+	const double high_speed_lock = high_speed_steer_angle + mode.extra_high_speed_lock;
+	const double speed_factor = input.device == CarInput::DEVICE_WHEEL ? 0.0 : Math::clamp(speed * 3.6 / steer_reduction_speed, 0.0, 1.0);
+	const double steer_angle = controls.steer * Math::deg_to_rad(Math::lerp(lock, high_speed_lock, speed_factor));
+
+	// The handbrake locks the rear wheels: a locked tyre has almost no sideways grip left,
+	// which is what lets the rear swing out into a slide.
+	const bool rear_locked = controls.handbrake && speed > 3.0;
+	for (const Wheel &wheel : wheels) {
+		if (!wheel.front) {
+			wheel.node->set_friction_slip(rear_grip * mode.rear_grip_scale * (rear_locked ? mode.handbrake_grip_scale : 1.0));
+		}
+	}
 
 	_stability_control(steer_angle, forward_speed);
 	// Like a real ESC, take engine power away while it corrects a slide.
@@ -344,7 +385,7 @@ void CarController::_apply_wheel_forces(double p_delta) {
 		}
 		abs_active = abs_active || wheel.abs_factor < 1.0;
 		brake_force *= wheel.abs_factor;
-		if (!wheel.front && handbrake_input) {
+		if (!wheel.front && controls.handbrake) {
 			brake_force += handbrake_force / rear_count;
 		}
 		if (i == esc_wheel) {
@@ -389,7 +430,7 @@ void CarController::_stability_control(double p_steer_angle, double p_forward_sp
 	esc_active = false;
 	esc_wheel = -1;
 	esc_force = 0.0;
-	if (!esc_enabled || in_reverse || p_forward_speed < 5.0) {
+	if (!esc_enabled || in_reverse || p_forward_speed < 5.0 || handbrake_release_time < ESC_HANDBRAKE_PAUSE) {
 		return;
 	}
 
@@ -512,6 +553,113 @@ void CarController::reset_upright() {
 	_place_at(Transform3D(upright, get_global_position() + Vector3(0, 1, 0)));
 }
 
+void CarController::_update_key(double p_delta) {
+	constexpr double START_HOLD = 0.25; // s held before the key goes past ON to START
+	if (controls.engine_toggle) {
+		if (key_position == KEY_OFF) {
+			key_position = KEY_ON;
+			ignition = true;
+			ignition_time = 0.0;
+		} else if (drivetrain.is_running()) {
+			key_position = KEY_OFF;
+		} else {
+			key_turning = true;
+			key_hold_time = 0.0;
+		}
+	}
+	if (key_turning) {
+		if (controls.key_held) {
+			key_hold_time += p_delta;
+			if (key_hold_time >= START_HOLD) {
+				key_position = KEY_START;
+			}
+		} else {
+			// Released: back to ON from START (spring), or a quick tap turned it OFF.
+			key_position = key_position == KEY_START ? KEY_ON : KEY_OFF;
+			key_turning = false;
+		}
+	}
+	if (key_position == KEY_OFF) {
+		ignition = false;
+		drivetrain.stop_engine();
+	}
+	// The starter only turns in neutral (the interlock): in gear the car would lurch forward.
+	start_blocked = key_position == KEY_START && !drivetrain.is_running() && !drivetrain.is_in_neutral();
+	drivetrain.set_starter(key_position == KEY_START && !start_blocked);
+}
+
+void CarController::set_engine_running(bool p_running) {
+	drivetrain.set_running(p_running);
+	if (p_running && drivetrain.is_in_neutral()) {
+		drivetrain.reset_gear(); // ready to drive: Drive / 1st (an H-pattern stays in neutral)
+	}
+	ignition = p_running;
+	ignition_time = 0.0;
+	key_position = p_running ? KEY_ON : KEY_OFF;
+	key_turning = false;
+	start_blocked = false;
+}
+
+void CarController::apply_drive_mode(DriveMode p_mode) {
+	drive_mode = p_mode;
+	abs_enabled = true;
+	tc_enabled = p_mode != DRIVE_MODE_DRIFT;
+	esc_enabled = p_mode == DRIVE_MODE_ROAD;
+}
+
+double CarController::get_clutch_pedal() const {
+	if (drivetrain.mode == Drivetrain::MODE_H_PATTERN && !drivetrain.auto_clutch) {
+		return controls.clutch;
+	}
+	// The auto-clutch: down while shifting or in neutral, up when driving.
+	return 1.0 - drivetrain.get_clutch_engagement();
+}
+
+void CarController::_update_rumble() {
+	double weak = Math::min(max_suspension_speed * 0.6, 0.6); // bumps
+	if (drivetrain.get_rpm() > 0.95 * drivetrain.redline_rpm) {
+		weak += 0.25; // near the limiter
+	}
+	double strong = abs_active ? 0.5 : 0.0; // ABS pulsing
+	strong += drivetrain.get_judder() * 0.8; // clutch judder / lugging
+	for (const Wheel &wheel : wheels) {
+		if (wheel.node->is_in_contact() && wheel.node->get_skidinfo() < SLIP_LIMIT) {
+			strong += 0.1; // tyres sliding
+		}
+	}
+	input.rumble(weak, strong);
+}
+
+void CarController::_load_settings() {
+	abs_enabled = settings::load("driving", "abs", abs_enabled);
+	tc_enabled = settings::load("driving", "traction_control", tc_enabled);
+	esc_enabled = settings::load("driving", "stability_control", esc_enabled);
+	drive_mode = DriveMode(int(settings::load("driving", "drive_mode", int(drive_mode))));
+	drivetrain.set_mode(Drivetrain::Mode(int(settings::load("driving", "gearbox", int(drivetrain.mode)))));
+	drivetrain.auto_clutch = settings::load("driving", "auto_clutch", drivetrain.auto_clutch);
+	input.device = CarInput::Device(int(settings::load("controls", "device", int(input.device))));
+	input.wheel_steer_axis = settings::load("controls", "wheel_steer_axis", input.wheel_steer_axis);
+	input.wheel_throttle_axis = settings::load("controls", "wheel_throttle_axis", input.wheel_throttle_axis);
+	input.wheel_brake_axis = settings::load("controls", "wheel_brake_axis", input.wheel_brake_axis);
+	input.wheel_clutch_axis = settings::load("controls", "wheel_clutch_axis", input.wheel_clutch_axis);
+	input.wheel_pedals_inverted = settings::load("controls", "wheel_pedals_inverted", input.wheel_pedals_inverted);
+}
+
+void CarController::save_settings() const {
+	settings::save("driving", "abs", abs_enabled);
+	settings::save("driving", "traction_control", tc_enabled);
+	settings::save("driving", "stability_control", esc_enabled);
+	settings::save("driving", "drive_mode", int(drive_mode));
+	settings::save("driving", "gearbox", int(drivetrain.mode));
+	settings::save("driving", "auto_clutch", drivetrain.auto_clutch);
+	settings::save("controls", "device", int(input.device));
+	settings::save("controls", "wheel_steer_axis", input.wheel_steer_axis);
+	settings::save("controls", "wheel_throttle_axis", input.wheel_throttle_axis);
+	settings::save("controls", "wheel_brake_axis", input.wheel_brake_axis);
+	settings::save("controls", "wheel_clutch_axis", input.wheel_clutch_axis);
+	settings::save("controls", "wheel_pedals_inverted", input.wheel_pedals_inverted);
+}
+
 void CarController::teleport_to_start() {
 	_place_at(start_transform);
 }
@@ -522,6 +670,10 @@ void CarController::_place_at(const Transform3D &p_transform) {
 	set_angular_velocity(Vector3());
 	reset_physics_interpolation();
 	in_reverse = false;
+	drivetrain.reset_gear();
+	if (!drivetrain.is_running()) {
+		drivetrain.select_neutral();
+	}
 	last_velocity = Vector3();
 	acceleration = Vector3();
 }
@@ -538,6 +690,25 @@ void CarController::_place_at(const Transform3D &p_transform) {
 
 void CarController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("reset_upright"), &CarController::reset_upright);
+	ClassDB::bind_method(D_METHOD("place_at", "transform"), &CarController::place_at);
+	ClassDB::bind_method(D_METHOD("get_key_position"), &CarController::get_key_position);
+	ClassDB::bind_method(D_METHOD("is_start_blocked"), &CarController::is_start_blocked);
+	ClassDB::bind_method(D_METHOD("set_engine_running", "running"), &CarController::set_engine_running);
+	ClassDB::bind_method(D_METHOD("apply_drive_mode", "mode"), &CarController::apply_drive_mode);
+	ClassDB::bind_method(D_METHOD("save_settings"), &CarController::save_settings);
+	ClassDB::bind_method(D_METHOD("is_ignition_on"), &CarController::is_ignition_on);
+	ClassDB::bind_method(D_METHOD("are_headlights_on"), &CarController::are_headlights_on);
+	ClassDB::bind_method(D_METHOD("is_high_beam_on"), &CarController::is_high_beam_on);
+	ClassDB::bind_method(D_METHOD("is_indicator_lit", "left"), &CarController::is_indicator_lit);
+	ClassDB::bind_method(D_METHOD("is_horn_on"), &CarController::is_horn_on);
+	ClassDB::bind_method(D_METHOD("get_opening", "opening"), &CarController::get_opening);
+	ClassDB::bind_method(D_METHOD("toggle_opening", "opening"), &CarController::toggle_opening);
+	ClassDB::bind_method(D_METHOD("is_engine_running"), &CarController::is_engine_running);
+	ClassDB::bind_method(D_METHOD("is_engine_cranking"), &CarController::is_engine_cranking);
+	ClassDB::bind_method(D_METHOD("is_engine_stalled"), &CarController::is_engine_stalled);
+	ClassDB::bind_method(D_METHOD("get_clutch_pedal"), &CarController::get_clutch_pedal);
+	ClassDB::bind_method(D_METHOD("get_judder"), &CarController::get_judder);
+	ClassDB::bind_method(D_METHOD("get_redline_rpm"), &CarController::get_redline_rpm);
 	ClassDB::bind_method(D_METHOD("teleport_to_start"), &CarController::teleport_to_start);
 	ClassDB::bind_method(D_METHOD("get_speed_kmh"), &CarController::get_speed_kmh);
 	ClassDB::bind_method(D_METHOD("get_forward_speed"), &CarController::get_forward_speed);
@@ -567,9 +738,33 @@ void CarController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_local_acceleration"), &CarController::get_local_acceleration);
 	ClassDB::bind_method(D_METHOD("get_body_slip_angle"), &CarController::get_body_slip_angle);
 
-	ADD_GROUP("Drive", "");
-	BIND_FLOAT(max_drive_force, "0,20000,10,suffix:N");
-	BIND_FLOAT(max_power, "0,1000000,1000,suffix:W");
+	ADD_GROUP("Engine & gearbox", "");
+	BIND_FLOAT(idle_rpm, "300,3000,10,suffix:rpm");
+	BIND_FLOAT(warmup_rpm, "300,4000,10,suffix:rpm");
+	BIND_FLOAT(speed_limit_kmh, "0,500,1,suffix:km/h");
+	BIND_FLOAT(warmup_seconds, "0,60,0.5,suffix:s");
+	ClassDB::bind_method(D_METHOD("set_redline_rpm", "value"), &CarController::set_redline_rpm);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "redline_rpm", PROPERTY_HINT_RANGE, "1000,20000,10,suffix:rpm"), "set_redline_rpm", "get_redline_rpm");
+	ClassDB::bind_method(D_METHOD("set_torque_curve", "points"), &CarController::set_torque_curve);
+	ClassDB::bind_method(D_METHOD("get_torque_curve"), &CarController::get_torque_curve);
+	ADD_PROPERTY(PropertyInfo(Variant::PACKED_VECTOR2_ARRAY, "torque_curve"), "set_torque_curve", "get_torque_curve");
+	ClassDB::bind_method(D_METHOD("set_gear_ratios", "ratios"), &CarController::set_gear_ratios);
+	ClassDB::bind_method(D_METHOD("get_gear_ratios"), &CarController::get_gear_ratios);
+	ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT64_ARRAY, "gear_ratios"), "set_gear_ratios", "get_gear_ratios");
+	BIND_FLOAT(reverse_ratio, "0.5,10,0.001");
+	BIND_FLOAT(final_drive, "1,10,0.001");
+	ClassDB::bind_method(D_METHOD("_set_gearbox_mode_int", "mode"), &CarController::_set_gearbox_mode_int);
+	ClassDB::bind_method(D_METHOD("_get_gearbox_mode_int"), &CarController::_get_gearbox_mode_int);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "gearbox_mode", PROPERTY_HINT_ENUM, "Automatic,Manual (sequential),H-pattern"), "_set_gearbox_mode_int", "_get_gearbox_mode_int");
+	BIND_BOOL(auto_clutch);
+	BIND_BOOL(engine_running_at_start);
+	ADD_GROUP("Driving", "");
+	ClassDB::bind_method(D_METHOD("set_drive_mode", "mode"), &CarController::set_drive_mode);
+	ClassDB::bind_method(D_METHOD("get_drive_mode"), &CarController::get_drive_mode);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "drive_mode", PROPERTY_HINT_ENUM, "Road,Sport,Drift"), "set_drive_mode", "get_drive_mode");
+	ClassDB::bind_method(D_METHOD("_set_input_device_int", "device"), &CarController::_set_input_device_int);
+	ClassDB::bind_method(D_METHOD("_get_input_device_int"), &CarController::_get_input_device_int);
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "input_device", PROPERTY_HINT_ENUM, "Keyboard,Gamepad,Steering wheel"), "_set_input_device_int", "_get_input_device_int");
 	ADD_GROUP("Brakes", "");
 	BIND_FLOAT(max_brake_force, "0,50000,100,suffix:N");
 	BIND_FLOAT(brake_bias_front, "0,1,0.01");
@@ -596,4 +791,11 @@ void CarController::_bind_methods() {
 	BIND_BOOL(abs_enabled);
 	BIND_BOOL(tc_enabled);
 	BIND_BOOL(esc_enabled);
+
+	BIND_ENUM_CONSTANT(DRIVE_MODE_ROAD);
+	BIND_ENUM_CONSTANT(KEY_OFF);
+	BIND_ENUM_CONSTANT(KEY_ON);
+	BIND_ENUM_CONSTANT(KEY_START);
+	BIND_ENUM_CONSTANT(DRIVE_MODE_SPORT);
+	BIND_ENUM_CONSTANT(DRIVE_MODE_DRIFT);
 }

@@ -13,6 +13,8 @@ class CarController;
 // The pattern lists the gate as the driver sees it: rows separated by "/", top row first
 // (pushed forward), columns left to right. "1,3,5/2,4,R" is the classic 5-speed H.
 // Shifts travel like a real H-pattern: back to the neutral line, across, then into gear.
+// An automatic's selector is one column: "P/R/N/D" (D = any forward gear, P = parked: in
+// neutral with the engine off).
 class GearLever : public godot::Node3D {
 	GDCLASS(GearLever, godot::Node3D)
 

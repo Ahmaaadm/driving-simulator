@@ -6,8 +6,8 @@
 class CarController;
 
 // Cockpit component: put it under a dashboard warning light — either a mesh (its material
-// is swapped for a glowing one) or a Label3D (its colour changes). Like a real car, all
-// lights come on for a moment at start-up (bulb check). Assist lights (ABS/TC/ESC) blink
+// is swapped for a glowing one) or a Label3D (its colour changes). Like a real car, they are
+// dark with the ignition off and all come on for a moment when it is switched on (bulb check). Assist lights (ABS/TC/ESC) blink
 // while the assist is working and stay on when it is switched off.
 class WarningLight : public godot::Node3D {
 	GDCLASS(WarningLight, godot::Node3D)
@@ -18,6 +18,13 @@ public:
 		KIND_ABS,
 		KIND_TRACTION_CONTROL,
 		KIND_STABILITY_CONTROL,
+		KIND_INDICATOR_LEFT,
+		KIND_INDICATOR_RIGHT,
+		KIND_HEADLIGHTS,
+		KIND_HIGH_BEAM,
+		KIND_CHARGE,
+		KIND_OIL,
+		KIND_CHECK_ENGINE,
 	};
 
 	void _ready() override;
@@ -44,6 +51,7 @@ private:
 	godot::Ref<godot::StandardMaterial3D> dark_material;
 	double time = 0.0;
 	int shown = -1; // last state applied, -1 = none yet
+	bool keep_texture = false; // lighting up the model's own textured lamp
 };
 
 VARIANT_ENUM_CAST(WarningLight::Kind);

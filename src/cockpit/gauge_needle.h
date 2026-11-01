@@ -16,6 +16,11 @@ public:
 	enum Source {
 		SOURCE_SPEED_KMH,
 		SOURCE_ENGINE_RPM,
+		SOURCE_COOLANT_TEMP, // °C
+		SOURCE_FUEL, // 0..1
+		SOURCE_OIL_PRESSURE, // bar
+		SOURCE_CLOCK_HOURS, // 0..12, the real time
+		SOURCE_CLOCK_MINUTES, // 0..60
 	};
 
 	void _ready() override;

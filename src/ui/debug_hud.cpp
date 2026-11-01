@@ -34,8 +34,14 @@ void DebugHud::_process(double p_delta) {
 
 	String text = vformat("%d km/h%s   %d fps\n", int(Math::round(car->get_speed_kmh())), car->is_in_reverse() ? "  [R]" : "",
 			int(Engine::get_singleton()->get_frames_per_second()));
-	text += vformat("throttle %.2f   brake %.2f   steer %.2f\n", car->get_throttle(), car->get_brake(), car->get_steer());
-	text += vformat("[1] ABS %s   [2] TC %s   [3] ESC %s\n",
+	text += vformat("throttle %.2f   brake %.2f   clutch %.2f   steer %.2f\n", car->get_throttle(), car->get_brake(), car->get_clutch_pedal(), car->get_steer());
+	const int gear = car->get_gear();
+	const char *gearboxes[] = { "automatic", "manual", "H-pattern" };
+	const char *modes[] = { "Road", "Sport", "Drift" };
+	text += vformat("engine %s %5d rpm   gear %s (%s)   mode %s\n",
+			car->is_engine_running() ? "on " : (car->is_engine_cranking() ? "..." : (car->is_ignition_on() ? "ign" : "off")), int(car->get_engine_rpm()),
+			gear < 0 ? String("R") : (gear == 0 ? String("N") : String::num_int64(gear)), gearboxes[car->get_gearbox_mode()], modes[car->get_drive_mode()]);
+	text += vformat("ABS %s   TC %s   ESC %s\n",
 			assist_state(car->get_abs_enabled(), car->is_abs_active()),
 			assist_state(car->get_tc_enabled(), car->is_tc_active()),
 			assist_state(car->get_esc_enabled(), car->is_esc_active()));
@@ -55,7 +61,10 @@ void DebugHud::_process(double p_delta) {
 				int(car->get_wheel_drive_force(i)), int(car->get_wheel_brake_force(i)));
 	}
 
-	text += "\nW/S throttle/brake   A/D steer   Space handbrake   R reset   T start   V cockpit/chase view   C look back   Z/X look left/right   F2 fly camera   F3 3D gizmos\nClick: mouse look   Esc: release mouse   PgUp/PgDn Home/End seat   -/= FOV\nF4 mirror quality   M on-screen mirror   K hide steering wheel";
+	text += "\nEsc menu   I key (hold = start, in N)   W/S throttle/brake   A/D steer   Space handbrake   Shift clutch   E/Q shift (manual)   1-6, 0, N gears (H-pattern)\n"
+			"R reset   T start   V cockpit/chase   C/Z/X look back/left/right   Click mouse look   PgUp/PgDn Home/End seat   -/= FOV\n"
+			"L lights   B high beam   , . indicators   / hazards   H horn   O P windows   U bonnet   J trunk\n"
+			"F1 speedometer   F2 fly camera   F3 gizmos   F4 mirror quality   M on-screen mirror   K hide steering wheel";
 	set_text(text);
 }
 
