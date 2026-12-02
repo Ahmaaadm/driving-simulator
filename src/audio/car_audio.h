@@ -23,8 +23,11 @@ class CarController;
 //   key_on, key_off, engine_start (fuel pump, starter crank and catch), gear_shift_<n>,
 //   tyre_squeal (loop, louder and higher the more the tyres slide), road_interior (loop).
 //   horn (loop while held), indicator_on / indicator_off (the relay), window_motor (loop) and
-//   window_open_stop / window_closed_stop. Open windows let in more wind and road noise.
-// Wind, suspension thumps, the handbrake ratchet, bonnet/trunk slams and crash hits are synthesised.
+//   window_open_stop / window_closed_stop, engine_stop, reverse_beeper (own pack only: buses and
+//   trucks beep when reversing). Open windows let in more wind and road noise. Reverse gears
+//   whine (straight-cut teeth), pitched by the revs.
+// A turbo whistles with boost (turbo_whistle). A weak battery's starter (solenoid clunk, slow
+// struggling crank) and an engine turned over by the wheels (bump starting) are synthesised. Wind, suspension thumps, the handbrake ratchet, bonnet/trunk slams and crash hits are synthesised.
 // Engine and Effects play on their own buses (see audio_buses), muffled while the camera is in
 // the cockpit. `record_seconds` > 0 also writes the first seconds to `record_path` as a WAV
 // (left engine, right effects), which lets the sound be checked without speakers.
@@ -43,6 +46,9 @@ public:
 	void set_engine_position(const godot::Vector3 &p_value) { engine_position = p_value; }
 	godot::Vector3 get_engine_position() const { return engine_position; }
 	double get_squeal_level() const { return squeal_level; } // 0..1, for tests and debugging
+	// 0..1: how loud the turbo whistles as boost builds (0 = no turbo, or one you can't hear).
+	void set_turbo_whistle(double p_value) { turbo_whistle = p_value; }
+	double get_turbo_whistle() const { return turbo_whistle; }
 	void set_record_seconds(double p_value) { record_seconds = p_value; }
 	double get_record_seconds() const { return record_seconds; }
 	void set_record_path(const godot::String &p_value) { record_path = p_value; }
@@ -76,7 +82,7 @@ private:
 		bool fading = false; // stopped early: fades out over a few milliseconds
 	};
 
-	Sample _load(const godot::String &p_name) const;
+	Sample _load(const godot::String &p_name, bool p_fallback = true) const;
 	void _load_pack();
 	void _play(const Sample &p_sample, double p_gain, bool p_engine = false, double p_pitch = 1.0);
 	Channel _make_channel(const godot::StringName &p_bus, const godot::Vector3 &p_position);
@@ -90,6 +96,7 @@ private:
 	godot::String fallback_folder = "res://audio/car"; // for any sound the car's pack lacks
 	godot::Vector3 engine_position = godot::Vector3(0, 0.6, 1.4); // car space
 	double record_seconds = 0.0;
+	double turbo_whistle = 0.0;
 	godot::String record_path = "user://car_audio.wav";
 
 	CarController *car = nullptr;
@@ -102,6 +109,7 @@ private:
 	std::vector<EngineLoop> loops; // by rpm
 	Sample key_on, key_off, engine_start, tyre_squeal, road;
 	Sample horn, indicator_on, indicator_off, window_motor, window_open_stop, window_closed_stop;
+	Sample engine_stop, reverse_beeper; // the beeper only from the vehicle's own pack
 	std::vector<Sample> gear_shifts;
 	std::vector<Voice> voices;
 	double squeal_position = 0.0;
@@ -146,8 +154,33 @@ private:
 	bool last_handbrake = false;
 	bool last_cranking = false;
 	bool last_ignition = false;
+	bool last_running = false;
+	bool beeper_on = false;
+	double beeper_position = 0.0;
+	double beeper_level = 0.0;
+	double whine_phase = 0.0;
+	dsp::Ramp whine; // reverse gear whine level
+	dsp::Ramp whine_hz;
+	dsp::Ramp turbo; // whistle level
+	dsp::Ramp turnover; // a dead engine turned over (weak starter, or the wheels): its compression chuffs
+	dsp::Ramp turnover_rpm;
+	dsp::Ramp starter_whine;
+	double turnover_phase = 0.0;
+	double starter_phase = 0.0;
+	dsp::Biquad turnover_band;
+	dsp::Ramp turbo_hz;
+	double turbo_phase = 0.0;
+	dsp::Biquad turbo_band;
+	// Trouble: gears clashing, a damaged engine knocking, misfires, a flat tyre flapping and
+	// splashing through puddles (all synthesised).
+	dsp::Ramp grind, grind_hz, knock_level, knock_rpm, flap, flap_hz, misfire_gain;
+	dsp::Envelope knock_hit, flap_hit, splash;
+	dsp::Biquad grind_band, knock_band, splash_band;
+	double grind_phase = 0.0, knock_phase = 0.0, flap_phase = 0.0;
+	bool last_misfire = false;
+	double last_water = 0.0;
 	bool last_indicator = false;
-	double last_opening[4] = {};
+	double last_opening[8] = {}; // >= CarBody::OPENING_COUNT
 	godot::Vector3 last_velocity;
 	godot::Vector3 last_position;
 	double settle_time = 1.0; // s left in which bumps and impacts are ignored (spawn, teleport)

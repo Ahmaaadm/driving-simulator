@@ -1,0 +1,11 @@
+Model Information:
+* title:	Some Mercedes...?
+* source:	https://sketchfab.com/3d-models/some-mercedes-45a93d390c8442b0b5972081aa421322
+* author:	Barbo (https://sketchfab.com/barbo-autos)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Some Mercedes...?" (https://sketchfab.com/3d-models/some-mercedes-45a93d390c8442b0b5972081aa421322) by Barbo (https://sketchfab.com/barbo-autos) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

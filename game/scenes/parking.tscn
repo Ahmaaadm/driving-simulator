@@ -1,0 +1,206 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" uid="uid://bcs8r2vflatsl" path="res://materials/grid.gdshader" id="1_grid"]
+[ext_resource type="PackedScene" path="res://cars/ae92.tscn" id="2_car"]
+[ext_resource type="PackedScene" path="res://cars/rosa.tscn" id="4_rosa"]
+[ext_resource type="PackedScene" path="res://cars/wagon.tscn" id="5_wagon"]
+[ext_resource type="PackedScene" path="res://cars/e320.tscn" id="6_e320"]
+[ext_resource type="PackedScene" path="res://cars/lc250.tscn" id="7_lc250"]
+[ext_resource type="PackedScene" path="res://cars/w212.tscn" id="8_w212"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
+sky_horizon_color = Color(0.66, 0.72, 0.8, 1)
+ground_horizon_color = Color(0.66, 0.72, 0.8, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("SkyMaterial_main")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 2
+ssao_enabled = true
+ssao_radius = 0.6
+ssao_intensity = 1.5
+ssil_enabled = true
+ssil_radius = 2.0
+ssil_intensity = 1.2
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_grid"]
+render_priority = 0
+shader = ExtResource("1_grid")
+shader_parameter/base_color = Color(0.3, 0.32, 0.34, 1)
+shader_parameter/minor_line_color = Color(0.55, 0.57, 0.6, 1)
+shader_parameter/major_line_color = Color(0.95, 0.7, 0.2, 1)
+shader_parameter/cell_size = 1.0
+shader_parameter/major_every = 10.0
+shader_parameter/line_width_px = 1.5
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+material = SubResource("ShaderMaterial_grid")
+size = Vector2(500, 500)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(500, 1, 500)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_obstacle"]
+albedo_color = Color(0.9, 0.35, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crate"]
+material = SubResource("StandardMaterial3D_obstacle")
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ramp"]
+material = SubResource("ShaderMaterial_grid")
+size = Vector3(4, 0.4, 12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
+size = Vector3(4, 0.4, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bump"]
+albedo_color = Color(0.95, 0.8, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bump"]
+material = SubResource("StandardMaterial3D_bump")
+size = Vector3(8, 0.08, 0.6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bump"]
+size = Vector3(8, 0.08, 0.6)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_post"]
+material = SubResource("StandardMaterial3D_obstacle")
+top_radius = 0.15
+bottom_radius = 0.15
+height = 1.0
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_post"]
+height = 1.0
+radius = 0.15
+
+[node name="Parking" type="Node3D" unique_id=2060950158]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=770496178]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=173203728]
+transform = Transform3D(0.8678192, -0.37977985, 0.32040146, 0, 0.64482653, 0.76432896, -0.4968801, -0.6632993, 0.55959284, 2.184657, 9.398378, 1.2423499)
+shadow_enabled = true
+directional_shadow_max_distance = 200.0
+
+[node name="FreeCamera" type="FreeCamera" parent="." unique_id=1771819595]
+transform = Transform3D(1, 0, 0, 0, 0.9689124, 0.24740396, 0, -0.24740396, 0.9689124, 0, 4, 10)
+far = 3000.0
+
+[node name="Garage" type="Garage" parent="."]
+cars = [ExtResource("2_car"), ExtResource("4_rosa"), ExtResource("5_wagon"), ExtResource("6_e320"), ExtResource("7_lc250"), ExtResource("8_w212")]
+car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)")
+users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/MiniMap"), NodePath("../HUD/GMeter"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
+chase_camera = NodePath("../ChaseCamera")
+fpv_camera = NodePath("../FPVCamera")
+virtual_mirror = NodePath("../HUD/VirtualMirror")
+spawn = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.14718008, 1.3505511, 0.01847446)
+
+[node name="ChaseCamera" type="ChaseCamera" parent="." unique_id=1162482570 ]
+far = 3000.0
+
+[node name="FPVCamera" type="FPVCamera" parent="." unique_id=1103482467 node_paths=PackedStringArray("alternate_camera")]
+alternate_camera = NodePath("../ChaseCamera")
+current = true
+far = 3000.0
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1754630016]
+
+[node name="DebugHud" type="DebugHud" parent="HUD" unique_id=391013338]
+offset_left = 16.0
+offset_top = 12.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+
+[node name="VirtualMirror" type="VirtualMirror" parent="HUD" unique_id=1869692193 ]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 12.0
+offset_right = 220.0
+offset_bottom = 112.0
+grow_horizontal = 2
+
+[node name="StatusHint" type="StatusHint" parent="HUD" unique_id=886377398]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -90.0
+offset_right = 400.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="Speedometer" type="Speedometer" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MiniMap" type="MiniMap" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -246.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 280.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="RadioPanel" type="RadioPanel" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GMeter" type="GMeter" parent="HUD" unique_id=999440843]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -196.0
+offset_right = 196.0
+offset_bottom = -16.0
+grow_vertical = 0
+
+[node name="WheelGizmos" type="WheelGizmos" parent="." unique_id=749515687]
+
+[node name="TimeOfDay" type="TimeOfDay" parent="." node_paths=PackedStringArray("sun", "world")]
+sun = NodePath("../Sun")
+world = NodePath("../WorldEnvironment")
+
+[node name="ParkingCourse" type="ParkingCourse" parent="."]
+garage = NodePath("../Garage")
+
+[node name="GameMenu" type="GameMenu" parent="." unique_id=861854480 node_paths=PackedStringArray("fpv_camera", "info_panel", "gizmos", "virtual_mirror", "speedometer", "time_of_day", "garage")]
+fpv_camera = NodePath("../FPVCamera")
+info_panel = NodePath("../HUD/DebugHud")
+gizmos = NodePath("../WheelGizmos")
+virtual_mirror = NodePath("../HUD/VirtualMirror")
+speedometer = NodePath("../HUD/Speedometer")
+time_of_day = NodePath("../TimeOfDay")
+garage = NodePath("../Garage")
+maps = PackedStringArray("res://scenes/highlands.tscn", "res://scenes/parking.tscn", "res://scenes/sandbox.tscn")
+map_names = PackedStringArray("Highlands (2 villages, highway, mountain pass, forest road)", "Parking course (7 levels)", "Test ground (sandbox)")

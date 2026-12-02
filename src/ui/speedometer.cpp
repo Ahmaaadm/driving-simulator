@@ -7,6 +7,8 @@
 
 #include "core/settings.h"
 
+#include <godot_cpp/classes/vehicle_wheel3d.hpp>
+
 using namespace godot;
 
 namespace {
@@ -95,8 +97,10 @@ void Speedometer::_draw() {
 	const double radius = 128.0;
 	const Vector2 centre(size.x - radius - 26.0, size.y - radius - 18.0);
 	_draw_tach(centre, radius, car);
-	_draw_pedals(Vector2(centre.x - radius - 70.0, centre.y + radius * 0.62), radius * 1.15, car);
-	_draw_telltales(centre + Vector2(0, -radius - 30.0), car);
+	const Vector2 pedals(centre.x - radius - 70.0, centre.y + radius * 0.62);
+	_draw_pedals(pedals, radius * 1.15, car);
+	_draw_engine_panel(Vector2(pedals.x - 252.0, pedals.y - radius * 1.15 - 70.0), radius * 1.15 + 92.0, car);
+	_draw_telltales(centre + Vector2(0, -radius - 56.0), car);
 
 	// Centre: gear above, big speed, unit.
 	const bool shift_now = gear > 0 && car->is_engine_running() && shown_rpm > car->get_redline_rpm() - 450.0;
@@ -105,8 +109,107 @@ void Speedometer::_draw() {
 	draw_rect(gear_box, flash ? RED : Color(0, 0, 0, 0.5));
 	draw_rect(gear_box, flash ? RED : Color(1, 1, 1, 0.25), false, 1.5);
 	draw_string(bold, gear_box.position + Vector2(0, 40), gear_text, HORIZONTAL_ALIGNMENT_CENTER, gear_box.size.x, 38, flash ? TEXT : ACCENT);
+	if (car->get_gearbox_mode() == Drivetrain::MODE_AUTOMATIC) {
+		// The selector's position above the gear: D, or the hold position (Q / E).
+		const String selector = car->get_selector_text();
+		draw_string(bold, gear_box.position + Vector2(-20, -6), selector == "D" ? String("D") : (selector.is_valid_int() ? String::utf8("D·") + selector : selector),
+				HORIZONTAL_ALIGNMENT_CENTER, gear_box.size.x + 40, 15, car->get_auto_limit() > 0 ? AMBER : Color(1, 1, 1, 0.7));
+	}
 	draw_string(bold, centre + Vector2(-110, radius * 0.38), String::num_int64(int(Math::round(speed))), HORIZONTAL_ALIGNMENT_CENTER, 220, 62, TEXT);
 	draw_string(bold, centre + Vector2(-60, radius * 0.58), mph ? "MPH" : "KM/H", HORIZONTAL_ALIGNMENT_CENTER, 120, 15, Color(1, 1, 1, 0.6));
+	// The revs as a number, under the speed.
+	const Color rpm_color = shown_rpm > car->get_redline_rpm() - 300.0 ? RED : Color(0.85, 0.9, 1.0, 0.9);
+	draw_string(bold, centre + Vector2(-70, radius * 0.74), vformat("%d RPM", int(Math::round(shown_rpm / 10.0) * 10.0)), HORIZONTAL_ALIGNMENT_CENTER, 140, 16, rpm_color);
+}
+
+void Speedometer::_draw_engine_panel(const Vector2 &p_top_left, double p_height, CarController *p_car) {
+	const double width = 240.0;
+	draw_rect(Rect2(p_top_left, Vector2(width, p_height)), BACKGROUND);
+	const Ref<Font> font = bold;
+	const bool on = p_car->is_ignition_on();
+	// The engine and car health lamps, two rows across the top (lit with the ignition).
+	{
+		bool tyre_low = false;
+		for (int i = 0; i < p_car->get_wheel_count(); i++) {
+			tyre_low = tyre_low || p_car->get_tyre_pressure(i) < p_car->get_tyre_pressure_setting() * 0.75;
+		}
+		const bool engine_off = !p_car->is_engine_running();
+		struct Lamp {
+			const char *text;
+			bool lit;
+			Color color;
+		};
+		const Lamp lamps[] = {
+			{ "CHECK", engine_off || p_car->get_engine_damage() > 0.15 || p_car->is_misfiring(), AMBER },
+			{ "TEMP", p_car->get_coolant_temp() > 112.0 || p_car->get_coolant_level() < 0.7, RED },
+			{ "FUEL", p_car->get_fuel_litres() < 7.0, AMBER },
+			{ "TPMS", tyre_low, AMBER },
+			{ "BRAKE", p_car->get_brake_fade() < 0.85 || p_car->get_brake_vacuum() < 0.3, RED },
+			{ "OIL LV", p_car->get_oil_level() < 0.7, AMBER },
+		};
+		for (int i = 0; i < 6; i++) {
+			const Vector2 at = p_top_left + Vector2(8.0 + (i % 3) * 77.0, 8.0 + (i / 3) * 24.0);
+			const String text = lamps[i].text;
+			const double badge = 12.0 + text.length() * 8.0;
+			_badge(at + Vector2((70.0 - badge) * 0.5, 0.0), text, on && lamps[i].lit ? lamps[i].color : DIM);
+		}
+	}
+	double y = p_top_left.y + 74.0;
+	const double x = p_top_left.x + 10.0;
+	// One reading: name, value, and a bar between `low` and `high` (warn below / above).
+	auto row = [&](const String &p_name, const String &p_value, double p_fraction, bool p_warn, const Color &p_color) {
+		draw_string(font, Vector2(x, y), p_name, HORIZONTAL_ALIGNMENT_LEFT, 64, 12, Color(1, 1, 1, 0.6));
+		draw_string(font, Vector2(x + 58, y), on ? p_value : String("--"), HORIZONTAL_ALIGNMENT_LEFT, 96, 13, p_warn && on ? RED : TEXT);
+		const Rect2 bar(Vector2(x + 152, y - 9), Vector2(width - 172, 7));
+		draw_rect(bar, DIM);
+		if (on && p_fraction >= 0.0) {
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * Math::clamp(p_fraction, 0.0, 1.0), bar.size.y)), p_warn ? RED : p_color);
+		}
+		y += 18.0;
+	};
+	const double oil_bar = p_car->get_oil_pressure();
+	row("OIL", vformat("%.1f bar", oil_bar), oil_bar / 6.0, p_car->is_engine_running() && oil_bar < 0.85, AMBER);
+	row("OIL T", vformat(String::utf8("%d °C"), int(p_car->get_oil_temp())), (p_car->get_oil_temp() - 20.0) / 120.0, p_car->get_oil_temp() > 130.0, AMBER);
+	row("OIL LVL", vformat("%.1f L", p_car->get_oil_litres()), p_car->get_oil_level(), p_car->get_oil_level() < 0.7, AMBER);
+	row("WATER", vformat(String::utf8("%d °C"), int(p_car->get_coolant_temp())), (p_car->get_coolant_temp() - 40.0) / 90.0, p_car->get_coolant_temp() > 112.0, BLUE);
+	row("FUEL", vformat("%.1f L", p_car->get_fuel_litres()), p_car->get_fuel_level(), p_car->get_fuel_litres() < 5.0, GREEN);
+	row("BATT", vformat("%.1f V", p_car->get_battery_voltage()), (p_car->get_battery_voltage() - 10.0) / 5.0, p_car->get_battery_voltage() < 12.0 || (p_car->is_engine_running() && p_car->get_battery_voltage() < 13.0), GREEN);
+	if (p_car->get_turbo_lag() > 0.0) {
+		row("BOOST", vformat("%.2f bar", p_car->get_boost() * 1.2), p_car->get_boost(), false, BLUE);
+	}
+	if (p_car->get_gearbox_mode() != Drivetrain::MODE_AUTOMATIC) {
+		row("CLUTCH", vformat(String::utf8("%d °C"), int(p_car->get_clutch_temp())), p_car->get_clutch_temp() / 400.0, p_car->get_clutch_temp() > 260.0, AMBER);
+	}
+	double brakes = 0.0;
+	for (int i = 0; i < p_car->get_wheel_count(); i++) {
+		brakes = Math::max(brakes, p_car->get_brake_temp(i));
+	}
+	row("BRAKES", vformat(String::utf8("%d °C"), int(brakes)), brakes / Math::max(p_car->get_brake_fade_temp() + 200.0, 1.0), p_car->get_brake_fade() < 0.9, AMBER);
+	// The tyres in the space left at the bottom.
+	_draw_tyres(Vector2(p_top_left.x + width * 0.5, y + 30.0), p_car);
+}
+
+void Speedometer::_draw_tyres(const Vector2 &p_centre, CarController *p_car) {
+	const Ref<Font> font = bold;
+	// A small plan of the car: each tyre coloured by its temperature (blue cold, green working,
+	// red overheated) with its pressure beside it; a punctured one blinks.
+	draw_rect(Rect2(p_centre - Vector2(16, 32), Vector2(32, 64)), Color(1, 1, 1, 0.08));
+	for (int i = 0; i < p_car->get_wheel_count() && i < 4; i++) {
+		const Vector3 mount = p_car->get_wheel(i)->get_position();
+		const double side = mount.x > 0.0 ? -1.0 : 1.0; // the car's left is on the left of the plan
+		const Vector2 at = p_centre + Vector2(side * 24.0, mount.z > 0.0 ? -20.0 : 20.0);
+		const double temp = p_car->get_tyre_temp(i);
+		Color color = temp < 35.0 ? BLUE.lerp(GREEN, (temp - 20.0) / 15.0) : (temp < 100.0 ? GREEN : GREEN.lerp(RED, (temp - 100.0) / 30.0));
+		const bool punctured = p_car->is_tyre_punctured(i);
+		if (punctured && Math::fmod(time * 3.0, 1.0) < 0.5) {
+			color = RED;
+		}
+		draw_rect(Rect2(at - Vector2(5, 10), Vector2(10, 20)), color);
+		const String text = vformat("%.1f", p_car->get_tyre_pressure(i));
+		draw_string(font, at + Vector2(side > 0 ? 9.0 : -51.0, 5.0), text, side > 0 ? HORIZONTAL_ALIGNMENT_LEFT : HORIZONTAL_ALIGNMENT_RIGHT, 42, 12,
+				p_car->get_tyre_pressure(i) < p_car->get_tyre_pressure_setting() * 0.75 ? RED : TEXT);
+	}
+	draw_string(font, p_centre + Vector2(-40, 48), "TYRES  bar", HORIZONTAL_ALIGNMENT_CENTER, 80, 10, Color(1, 1, 1, 0.45));
 }
 
 void Speedometer::_draw_tach(const Vector2 &p_centre, double p_radius, CarController *p_car) {
@@ -251,8 +354,8 @@ void Speedometer::_draw_telltales(const Vector2 &p_centre, CarController *p_car)
 	lamp_badge("ESC", !p_car->get_esc_enabled() || (p_car->is_esc_active() && blink), AMBER);
 	lamp_badge("(P)", p_car->is_handbrake_on(), RED);
 	const bool engine_off = !p_car->is_engine_running();
-	lamp_badge("BAT", engine_off, RED);
-	lamp_badge("OIL", engine_off, RED);
+	lamp_badge("BAT", engine_off || p_car->get_battery_voltage() < 13.0, RED);
+	lamp_badge("OIL", engine_off || p_car->get_oil_pressure() < 0.85, RED);
 }
 
 void Speedometer::_bind_methods() {

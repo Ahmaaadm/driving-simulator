@@ -48,23 +48,29 @@ void DebugHud::_process(double p_delta) {
 	// Positive lateral = pushed toward the left (turning left); positive yaw = rotating left.
 	text += vformat(String::utf8("g lateral %+.2f   long %+.2f   yaw %+.0f °/s   body slip %+.1f°\n"),
 			acceleration.x, acceleration.z, yaw_rate, car->get_body_slip_angle());
-	text += vformat(String::utf8("roll %+.1f°   pitch %+.1f°\n\n"), roll, pitch);
+	text += vformat(String::utf8("roll %+.1f°   pitch %+.1f°\n"), roll, pitch);
+	text += vformat(String::utf8("fuel %.1f L (%.1f L/h)   coolant %.0f °C (%.0f %%)   oil %.1f bar   engine damage %.0f %%   clutch %.0f °C, %.1f %% worn   converter %.2f%s   vacuum %.0f %%\n"),
+			car->get_fuel_litres(), car->get_fuel_rate() * 3600.0, car->get_coolant_temp(), car->get_coolant_level() * 100.0, car->get_oil_pressure(),
+			car->get_engine_damage() * 100.0, car->get_clutch_temp(), car->get_clutch_wear() * 100.0, car->get_converter_ratio(),
+			car->is_converter_locked() ? " locked" : "", car->get_brake_vacuum() * 100.0);
+	text += vformat("road wetness %.0f %%   aquaplaning %.0f %%   load %d (+%d kg)\n\n", car->get_road_wetness() * 100.0, car->get_aquaplaning() * 100.0, car->get_load(), int(car->get_load_mass()));
 
 	// grip is 1.00 with full grip and drops below 1.00 while the tyre slides.
 	// slip = angle between where the wheel points and where it travels (cornering tyres need a few degrees).
-	text += "wheel  contact  grip   slip    susp     load    drive   brake\n";
+	text += "wheel  contact  grip   slip    susp     load    drive   brake   tyre      bar   tread   toe\n";
 	for (int i = 0; i < car->get_wheel_count(); i++) {
 		const VehicleWheel3D *wheel = car->get_wheel(i);
-		text += vformat(String::utf8("%s   %s   %.2f   %+5.1f°   %4.1f cm   %5d N   %5d N   %5d N\n"), wheel->get_name(),
-				wheel->is_in_contact() ? "ground" : "AIR   ", wheel->get_skidinfo(), car->get_wheel_slip_angle(i),
+		text += vformat(String::utf8("%s   %s   %.2f   %+5.1f°   %4.1f cm   %5d N   %5d N   %5d N   %3d °C   %.1f   %3d %%   %+.1f°\n"), wheel->get_name(),
+				wheel->is_in_contact() ? "ground" : "AIR   ", car->get_wheel_skid(i), car->get_wheel_slip_angle(i),
 				car->get_wheel_compression(i) * 100.0, int(car->get_wheel_load(i)),
-				int(car->get_wheel_drive_force(i)), int(car->get_wheel_brake_force(i)));
+				int(car->get_wheel_drive_force(i)), int(car->get_wheel_brake_force(i)),
+				int(car->get_tyre_temp(i)), car->get_tyre_pressure(i), int(car->get_tyre_tread(i) * 100.0), car->get_wheel_toe(i));
 	}
 
 	text += "\nEsc menu   I key (hold = start, in N)   W/S throttle/brake   A/D steer   Space handbrake   Shift clutch   E/Q shift (manual)   1-6, 0, N gears (H-pattern)\n"
 			"R reset   T start   V cockpit/chase   C/Z/X look back/left/right   Click mouse look   PgUp/PgDn Home/End seat   -/= FOV\n"
 			"L lights   B high beam   , . indicators   / hazards   H horn   O P windows   U bonnet   J trunk\n"
-			"F1 speedometer   F2 fly camera   F3 gizmos   F4 mirror quality   M on-screen mirror   K hide steering wheel";
+			"F1 speedometer   F5 mini map   F2 fly camera   F3 gizmos   F4 mirror quality   M on-screen mirror   K hide steering wheel";
 	set_text(text);
 }
 

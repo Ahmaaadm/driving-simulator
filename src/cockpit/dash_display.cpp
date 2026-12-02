@@ -19,7 +19,7 @@ void DashDisplay::_process(double p_delta) {
 		set_text(""); // the display has no power
 		return;
 	}
-	const int gear = car->get_gear();
-	const String gear_text = gear < 0 ? String("R") : String::num_int64(gear);
+	// An automatic's display shows the selector (P R N D, or the hold position), like the real one.
+	const String gear_text = car->get_selector_text();
 	set_text(vformat("%s\n%d", gear_text, int(Math::round(car->get_speed_kmh()))));
 }

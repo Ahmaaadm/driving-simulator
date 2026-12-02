@@ -1,4 +1,10 @@
 #include "world/garage.h"
+#include "vehicle/parking_sensors.h"
+#include "cockpit/mirror_adjuster.h"
+#include "ui/car_tips.h"
+#include "world/weather.h"
+
+#include <godot_cpp/classes/scene_tree.hpp>
 
 #include "camera/chase_camera.h"
 #include "camera/fpv_camera.h"
@@ -9,8 +15,29 @@
 using namespace godot;
 
 void Garage::_ready() {
-	const int saved = int(settings::load("garage", "car", 0));
+	// A spawn node that knows where cars start (a Road: its right-hand lane) overrides `spawn`.
+	if (Node *start = get_node_or_null(spawn_node)) {
+		if (start->has_method("get_start_transform")) {
+			spawn = start->call("get_start_transform");
+		} else if (Node3D *marker = Object::cast_to<Node3D>(start)) {
+			spawn = marker->get_global_transform();
+		}
+	}
+	// No car chosen yet: the Land Cruiser (the game's default car, also the tutorial's).
+	int fallback = 0;
+	for (int i = 0; i < car_names.size(); i++) {
+		if (car_names[i].contains("Land Cruiser")) {
+			fallback = i;
+		}
+	}
+	const int saved = int(settings::load("garage", "car", fallback));
 	select(Math::clamp(saved, 0, Math::max(0, int(cars.size()) - 1)));
+	// Every map has weather: add it if the scene didn't.
+	if (!get_tree()->get_first_node_in_group("weather") && get_parent()) {
+		Weather *weather = memnew(Weather);
+		weather->set_name("Weather");
+		get_parent()->call_deferred("add_child", weather);
+	}
 }
 
 void Garage::select(int p_index) {
@@ -49,6 +76,23 @@ void Garage::select(int p_index) {
 }
 
 void Garage::_connect(CarController *p_car) {
+	// Every car: mirror adjustment and its tips card. Cars with parking sensors get them.
+	if (!p_car->get_node_or_null("MirrorAdjuster")) {
+		MirrorAdjuster *adjuster = memnew(MirrorAdjuster);
+		adjuster->set_name("MirrorAdjuster");
+		p_car->add_child(adjuster);
+	}
+	if (!p_car->get_node_or_null("CarTips")) {
+		CarTips *tips = memnew(CarTips);
+		tips->set_name("CarTips");
+		tips->set_car_name(selected >= 0 && selected < car_names.size() ? car_names[selected].get_slice(" (", 0) : String());
+		p_car->add_child(tips);
+	}
+	if (p_car->get_parking_sensors() && !p_car->get_node_or_null("ParkingSensors")) {
+		ParkingSensors *sensors = memnew(ParkingSensors);
+		sensors->set_name("ParkingSensors");
+		p_car->add_child(sensors);
+	}
 	for (int i = 0; i < users.size(); i++) {
 		if (Node *user = get_node_or_null(users[i])) {
 			user->call("set_car", p_car);
@@ -96,6 +140,8 @@ void Garage::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_fpv_camera"), &Garage::get_fpv_camera);
 	ClassDB::bind_method(D_METHOD("set_virtual_mirror", "path"), &Garage::set_virtual_mirror);
 	ClassDB::bind_method(D_METHOD("get_virtual_mirror"), &Garage::get_virtual_mirror);
+	ClassDB::bind_method(D_METHOD("set_spawn_node", "path"), &Garage::set_spawn_node);
+	ClassDB::bind_method(D_METHOD("get_spawn_node"), &Garage::get_spawn_node);
 	ClassDB::bind_method(D_METHOD("set_spawn", "transform"), &Garage::set_spawn);
 	ClassDB::bind_method(D_METHOD("get_spawn"), &Garage::get_spawn);
 
@@ -106,4 +152,5 @@ void Garage::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "fpv_camera"), "set_fpv_camera", "get_fpv_camera");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "virtual_mirror"), "set_virtual_mirror", "get_virtual_mirror");
 	ADD_PROPERTY(PropertyInfo(Variant::TRANSFORM3D, "spawn"), "set_spawn", "get_spawn");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "spawn_node"), "set_spawn_node", "get_spawn_node");
 }

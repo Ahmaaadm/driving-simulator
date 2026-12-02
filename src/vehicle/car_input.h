@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "vehicle/force_feedback.h"
+
 // Phase 6 input layer: turns the keyboard, a gamepad or a steering wheel into clean driving
 // values. The car physics reads only these, never devices directly, so adding a device never
 // changes the physics.
@@ -20,6 +22,7 @@ public:
 
 	struct State {
 		double steer = 0.0; // -1 right .. +1 left
+		bool steer_held = false; // hands on the wheel: a steer key / the stick is in use
 		double throttle = 0.0; // 0..1
 		double brake = 0.0;
 		double clutch = 0.0; // 1 = pedal fully down
@@ -42,6 +45,8 @@ public:
 		bool passenger_window = false;
 		bool bonnet = false;
 		bool trunk = false;
+		bool driver_door = false;
+		bool push = false; // helpers pushing the car (held)
 	};
 
 	Device device = DEVICE_KEYBOARD;
@@ -55,10 +60,15 @@ public:
 	// Reads the devices for this physics step. With p_enabled false (e.g. the fly camera is on)
 	// everything returns to rest.
 	void update(double p_delta, bool p_enabled);
+	// Set by the car each step: pulling away (nearly stopped), when a key's clutch comes up slowly.
+	bool pulling_away = false;
 	const State &get_state() const { return state; }
 
 	// Gamepad rumble, 0..1 each; refreshed every call, fades on its own if not called.
 	void rumble(double p_weak, double p_strong);
+	// Steering wheel force feedback, -1..+1 (+ = pulling the wheel left); only with the wheel.
+	void force_feedback(double p_force);
+	ForceFeedback &get_force_feedback() { return ffb; }
 
 private:
 	double _wheel_pedal(int p_axis) const;
@@ -67,9 +77,15 @@ private:
 	State state;
 	int held_h_gear = INT32_MIN; // wheel H-shifters hold the button while in gear
 	double rumble_cooldown = 0.0;
+	ForceFeedback ffb;
 
 	// Keyboard ramp speeds (units per second).
 	static constexpr double STEER_SPEED = 3.0;
 	static constexpr double STEER_RETURN_SPEED = 6.0;
 	static constexpr double PEDAL_SPEED = 4.0;
+	// A key can't feather the clutch: when pulling away with the throttle held (the right way),
+	// letting go raises the pedal over about 0.6 s, so a keyboard or gamepad driver can move off.
+	// Let go with no throttle and it snaps up (a dumped clutch): the engine stalls, as in a real
+	// car. On the move it comes up quickly (gear changes).
+	static constexpr double CLUTCH_RELEASE_SPEED = 1.6;
 };

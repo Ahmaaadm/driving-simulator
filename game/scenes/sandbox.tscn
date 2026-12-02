@@ -2,7 +2,11 @@
 
 [ext_resource type="Shader" uid="uid://bcs8r2vflatsl" path="res://materials/grid.gdshader" id="1_grid"]
 [ext_resource type="PackedScene" path="res://cars/ae92.tscn" id="2_car"]
-[ext_resource type="PackedScene" path="res://cars/s_class.tscn" id="3_sclass"]
+[ext_resource type="PackedScene" path="res://cars/rosa.tscn" id="4_rosa"]
+[ext_resource type="PackedScene" path="res://cars/wagon.tscn" id="5_wagon"]
+[ext_resource type="PackedScene" path="res://cars/e320.tscn" id="6_e320"]
+[ext_resource type="PackedScene" path="res://cars/lc250.tscn" id="7_lc250"]
+[ext_resource type="PackedScene" path="res://cars/w212.tscn" id="8_w212"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
 sky_horizon_color = Color(0.66, 0.72, 0.8, 1)
@@ -230,9 +234,9 @@ transform = Transform3D(1, 0, 0, 0, 0.9689124, 0.24740396, 0, -0.24740396, 0.968
 far = 3000.0
 
 [node name="Garage" type="Garage" parent="."]
-cars = [ExtResource("2_car"), ExtResource("3_sclass")]
-car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mercedes-Benz S600 W140 (6.0 V12)")
-users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/GMeter"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
+cars = [ExtResource("2_car"), ExtResource("4_rosa"), ExtResource("5_wagon"), ExtResource("6_e320"), ExtResource("7_lc250"), ExtResource("8_w212")]
+car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)")
+users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/MiniMap"), NodePath("../HUD/GMeter"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
 chase_camera = NodePath("../ChaseCamera")
 fpv_camera = NodePath("../FPVCamera")
 virtual_mirror = NodePath("../HUD/VirtualMirror")
@@ -289,6 +293,25 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="MiniMap" type="MiniMap" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -246.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 280.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="RadioPanel" type="RadioPanel" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
 [node name="GMeter" type="GMeter" parent="HUD" unique_id=999440843]
 anchors_preset = 2
 anchor_top = 1.0
@@ -313,3 +336,5 @@ virtual_mirror = NodePath("../HUD/VirtualMirror")
 speedometer = NodePath("../HUD/Speedometer")
 time_of_day = NodePath("../TimeOfDay")
 garage = NodePath("../Garage")
+maps = PackedStringArray("res://scenes/highlands.tscn", "res://scenes/parking.tscn", "res://scenes/sandbox.tscn")
+map_names = PackedStringArray("Highlands (2 villages, highway, mountain pass, forest road)", "Parking course (7 levels)", "Test ground (sandbox)")

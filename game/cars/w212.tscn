@@ -1,0 +1,432 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/w212/scene.gltf" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(1.84, 0.7, 4.84)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cabin"]
+size = Vector3(1.46, 0.44, 2.5)
+
+[node name="E400" type="CarController"]
+mass = 1770.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.47, 0.08)
+continuous_cd = true
+linear_damp_mode = 1
+angular_damp_mode = 1
+angular_damp = 0.05
+idle_rpm = 650.0
+warmup_rpm = 1250.0
+redline_rpm = 6300.0
+engine_inertia = 0.17
+torque_curve = PackedVector2Array(1000, 330, 1600, 480, 4000, 480, 5250, 445, 6000, 390, 6300, 360)
+gear_ratios = PackedFloat64Array(4.377, 2.859, 1.921, 1.368, 1.0, 0.82, 0.728)
+reverse_ratio = 3.416
+final_drive = 2.65
+turbo_lag = 0.35
+max_brake_force = 19500.0
+handbrake_force = 7500.0
+max_steer_angle = 36.0
+spring_rate = 42000.0
+damper_bump = 3400.0
+damper_rebound = 4600.0
+anti_roll_front = 22000.0
+anti_roll_rear = 12000.0
+drag_coefficient = 0.26
+frontal_area = 2.25
+front_grip = 1.1
+rear_grip = 1.3
+shift_time = 0.18
+wheel_inertia = 1.2
+brake_mass = 8.0
+converter_stall_rpm = 2200.0
+speed_limit_kmh = 250.0
+mirror_reverse_dip = true
+parking_sensors = true
+radiator = 800.0
+engine_heat_capacity = 65000.0
+tank_size = 80.0
+tyre_pressure = 2.5
+seats = 5
+cargo_capacity = 110.0
+oil_capacity = 6.5
+automatic_only = true
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -0.05)
+
+[node name="BodyCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.57, -0.1)
+shape = SubResource("BoxShape3D_body")
+
+[node name="CabinCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.13, -0.4)
+shape = SubResource("BoxShape3D_cabin")
+
+[node name="SteeringWheelRotator" type="SteeringWheelRotator" parent="Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/SteeringWheel"]
+lock_degrees = 900.0
+axis = Vector3(0, 0.37, -0.93)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Gauge_Speed"]
+source = 0
+min_value = 0.0
+max_value = 260.0
+min_angle = 0.0
+max_angle = 235.0
+axis = Vector3(0, 0, -1)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Gauge_RPM"]
+source = 1
+min_value = 0.0
+max_value = 8000.0
+min_angle = 0.0
+max_angle = 225.0
+axis = Vector3(0, 0, -1)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Gauge_Fuel"]
+source = 3
+min_value = 0.0
+max_value = 1.0
+min_angle = 0.0
+max_angle = 62.0
+axis = Vector3(0, 0, -1)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Gauge_Temp"]
+source = 2
+min_value = 40.0
+max_value = 120.0
+min_angle = 0.0
+max_angle = -62.0
+axis = Vector3(0, 0, -1)
+
+[node name="MirrorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_chrome_0")])
+cut_box = AABB(0.890, 0.950, 0.400, 0.190, 0.130, 0.100)
+
+[node name="CarMirror" type="CarMirror" parent="MirrorLeftCut"]
+fov = 18.0
+
+[node name="MirrorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFR/mesh_DoorFR/Object_36/mesh_DoorFR_mat_chrome_0")])
+cut_box = AABB(-1.080, 0.950, 0.400, 0.190, 0.130, 0.100)
+
+[node name="CarMirror" type="CarMirror" parent="MirrorRightCut"]
+fov = 18.0
+
+[node name="RearViewMirrorCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_inside_panel_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_chrome_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_plastic_0")])
+cut_box = AABB(-0.115, 1.190, 0.226, 0.260, 0.095, 0.030)
+
+[node name="CarMirror" type="CarMirror" parent="RearViewMirrorCut"]
+fov = 12.0
+
+[node name="HeadlampLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0")])
+cut_box = AABB(0.420, 0.520, 1.850, 0.480, 0.205, 0.650)
+
+[node name="FrontIndicatorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0")])
+cut_box = AABB(0.420, 0.725, 1.850, 0.480, 0.105, 0.650)
+
+[node name="TailOuterLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass2_0")])
+cut_box = AABB(0.620, 0.785, -2.600, 0.300, 0.175, 0.550)
+
+[node name="RearIndicatorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass2_0")])
+cut_box = AABB(0.620, 0.680, -2.600, 0.300, 0.105, 0.550)
+
+[node name="TailInnerLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass2_0")])
+cut_box = AABB(0.380, 0.785, -2.600, 0.280, 0.175, 0.400)
+
+[node name="ReverseLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass2_0")])
+cut_box = AABB(0.380, 0.680, -2.600, 0.280, 0.105, 0.400)
+
+[node name="HeadlampRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0")])
+cut_box = AABB(-0.900, 0.520, 1.850, 0.480, 0.205, 0.650)
+
+[node name="FrontIndicatorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0")])
+cut_box = AABB(-0.900, 0.725, 1.850, 0.480, 0.105, 0.650)
+
+[node name="TailOuterRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass2_0")])
+cut_box = AABB(-0.920, 0.785, -2.600, 0.300, 0.175, 0.550)
+
+[node name="RearIndicatorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_glass2_0")])
+cut_box = AABB(-0.920, 0.680, -2.600, 0.300, 0.105, 0.550)
+
+[node name="TailInnerRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass2_0")])
+cut_box = AABB(-0.660, 0.785, -2.600, 0.280, 0.175, 0.400)
+
+[node name="ReverseRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk/mesh_Trunk/Object_76/mesh_Trunk_mat_lights_glass2_0")])
+cut_box = AABB(-0.660, 0.680, -2.600, 0.280, 0.105, 0.400)
+
+[node name="ThirdBrakeCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_lights_0")])
+cut_box = AABB(-0.400, 1.000, -2.100, 0.800, 0.160, 0.500)
+
+[node name="HeadlightLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.68, 0.64, 2.2)
+kind = 0
+parts = Array[NodePath]([NodePath("../HeadlampLeftCut"), NodePath("../HeadlampRightCut")])
+cast = 1
+light_range = 65.0
+light_energy = 4.5
+spot_angle = 33.0
+direction = Vector3(0, -0.06, 1)
+shadows = true
+color = Color(0.95, 0.97, 1, 1)
+glow = 3.0
+
+[node name="HeadlightRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.68, 0.64, 2.2)
+kind = 0
+cast = 1
+light_range = 65.0
+light_energy = 4.5
+spot_angle = 33.0
+direction = Vector3(0, -0.06, 1)
+shadows = true
+color = Color(0.95, 0.97, 1, 1)
+
+[node name="HighBeam" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.66, 2.3)
+kind = 1
+cast = 1
+light_range = 150.0
+light_energy = 6.5
+spot_angle = 20.0
+direction = Vector3(0, -0.015, 1)
+color = Color(0.95, 0.97, 1, 1)
+
+[node name="TailBrakeLights" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, -2.4)
+kind = 2
+parts = Array[NodePath]([NodePath("../TailOuterLeftCut"), NodePath("../TailOuterRightCut"), NodePath("../TailInnerLeftCut"), NodePath("../TailInnerRightCut")])
+color = Color(1, 0.06, 0.03, 1)
+glow = 5.0
+cast = 2
+light_range = 2.8
+light_energy = 1.2
+
+[node name="ThirdBrakeLight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, -1.9)
+kind = 3
+parts = Array[NodePath]([NodePath("../ThirdBrakeCut")])
+color = Color(1, 0.05, 0.03, 1)
+glow = 5.0
+
+[node name="ReverseLights" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.74, -2.45)
+kind = 4
+parts = Array[NodePath]([NodePath("../ReverseLeftCut"), NodePath("../ReverseRightCut")])
+color = Color(1, 1, 0.95, 1)
+glow = 4.0
+cast = 1
+direction = Vector3(0, -0.3, -1)
+light_range = 10.0
+light_energy = 1.6
+spot_angle = 55.0
+
+[node name="FrontIndicatorLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.77, 2.15)
+kind = 5
+parts = Array[NodePath]([NodePath("../FrontIndicatorLeftCut"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_lights_0")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 1.0
+
+[node name="RearIndicatorLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.73, -2.4)
+kind = 5
+parts = Array[NodePath]([NodePath("../RearIndicatorLeftCut")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 0.9
+
+[node name="FrontIndicatorRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.77, 2.15)
+kind = 6
+parts = Array[NodePath]([NodePath("../FrontIndicatorRightCut"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFR/mesh_DoorFR/Object_36/mesh_DoorFR_mat_lights_0")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 1.0
+
+[node name="RearIndicatorRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.73, -2.4)
+kind = 6
+parts = Array[NodePath]([NodePath("../RearIndicatorRightCut")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 0.9
+
+[node name="DriverDoor" type="CarOpening" parent="."]
+kind = 4
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_body_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_rubber_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_plastic_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_chrome_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_lights_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_leather_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_inside_panel_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_salon_0"), NodePath("../MirrorLeftCut")])
+pivot = Vector3(0.93, 0.7, 0.83)
+axis = Vector3(0, 1, 0)
+angle = -64.0
+
+[node name="DriverWindow" type="CarOpening" parent="."]
+kind = 0
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFL/mesh_DoorFL/Object_24/mesh_DoorFL_mat_glass_0")])
+follow = NodePath("../DriverDoor")
+slide = Vector3(0.02, -0.42, 0)
+
+[node name="PassengerWindow" type="CarOpening" parent="."]
+kind = 1
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/DoorFR/mesh_DoorFR/Object_36/mesh_DoorFR_mat_glass_0")])
+slide = Vector3(-0.02, -0.42, 0)
+
+[node name="Bonnet" type="CarOpening" parent="."]
+kind = 2
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Hood")])
+pivot = Vector3(0, 0.95, 0.79)
+angle = -55.0
+
+[node name="Trunk" type="CarOpening" parent="."]
+kind = 3
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Trunk"), NodePath("../ReverseLeftCut"), NodePath("../ReverseRightCut"), NodePath("../TailInnerLeftCut"), NodePath("../TailInnerRightCut")])
+pivot = Vector3(0, 1.03, -1.84)
+angle = 62.0
+
+[node name="SelectorCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.270, 0.835, 0.450)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_inside_panel_0"), NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/mesh_Body/Object_120/mesh_Body_mat_salon_0")])
+cut_box = AABB(0.0746, 0.8335, 0.4140, 0.216, 0.065, 0.065)
+cut_tilt = Vector3(0, 177.7, 19.5)
+
+[node name="GearLever" type="GearLever" parent="."]
+parts = Array[NodePath]([NodePath("../SelectorCut")])
+pivot = Vector3(0.270, 0.835, 0.450)
+pattern = "R,N,D"
+side_angle = 9.0
+throw_angle = 0.0
+
+[node name="ThrottlePedal" type="PedalMover" parent="."]
+source = 0
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Pedal001")])
+pivot = Vector3(0.245, 0.271, 0.792)
+travel = 13.0
+
+[node name="BrakePedal" type="PedalMover" parent="."]
+source = 1
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Pedal002")])
+pivot = Vector3(0.399, 0.555, 0.924)
+travel = -18.0
+
+[node name="ParkingBrakePedal" type="PedalMover" parent="."]
+source = 3
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Pedal003")])
+pivot = Vector3(0.669, 0.546, 1.0)
+travel = -22.0
+
+[node name="WiperDriver" type="WiperArm" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Wipper1")])
+pivot = Vector3(0.666, 0.917, 0.878)
+axis = Vector3(0, 0.88, 0.47)
+angle = -78.0
+
+[node name="WiperPassenger" type="WiperArm" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/fbx_merge_fbx/Object_2/RootNode/Root/Body/Wipper2")])
+pivot = Vector3(-0.031, 0.975, 0.945)
+axis = Vector3(0, 0.88, 0.47)
+angle = -78.0
+
+[node name="CentreDisplay" type="DigitalDisplay" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.004, 0.928, 0.588)
+layout = 1
+resolution = Vector2i(960, 384)
+screen_size = Vector2(0.172, 0.069)
+accent = Color(0.55, 0.75, 1, 1)
+title = "Mercedes-Benz"
+
+[node name="CarRadio" type="CarRadio" parent="."]
+position = Vector3(-0.004, 0.928, 0.585)
+head_unit = false
+
+[node name="CarAudio" type="CarAudio" parent="."]
+sound_folder = "res://audio/mercedes"
+engine_position = Vector3(0, 0.6, 1.7)
+turbo_whistle = 0.2
+
+[node name="CabinLightFront" type="CabinLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+energy = 0.75
+
+[node name="CabinLightRear" type="CabinLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, -1)
+energy = 0.45
+
+[node name="DriverHead" type="Marker3D" parent="."]
+position = Vector3(0.36, 1.15, -0.18)
+
+[node name="FL" type="VehicleWheel3D" parent="."]
+position = Vector3(0.8, 0.45, 1.43)
+use_as_steering = true
+wheel_radius = 0.33
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 26000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="FL" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(0.8, 0.33, 1.43)
+search_radius = 0.1
+
+[node name="FR" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.8, 0.45, 1.43)
+use_as_steering = true
+wheel_radius = 0.33
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 26000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="FR" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(-0.8, 0.33, 1.43)
+search_radius = 0.1
+
+[node name="RL" type="VehicleWheel3D" parent="."]
+position = Vector3(0.8, 0.45, -1.43)
+use_as_traction = true
+
+wheel_radius = 0.33
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 26000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="RL" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(0.8, 0.33, -1.43)
+search_radius = 0.1
+
+[node name="RR" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.8, 0.45, -1.43)
+use_as_traction = true
+
+wheel_radius = 0.33
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 26000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="RR" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(-0.8, 0.33, -1.43)
+search_radius = 0.1

@@ -41,7 +41,7 @@ void CarInput::update(double p_delta, bool p_enabled) {
 	state.reset = false;
 	state.teleport = false;
 	state.lights = state.high_beam = state.indicator_left = state.indicator_right = state.hazards = false;
-	state.horn = state.driver_window = state.passenger_window = state.bonnet = state.trunk = false;
+	state.horn = state.driver_window = state.passenger_window = state.bonnet = state.trunk = state.driver_door = state.push = false;
 
 	if (p_enabled) {
 		steer_target = input->get_axis("steer_right", "steer_left");
@@ -76,6 +76,8 @@ void CarInput::update(double p_delta, bool p_enabled) {
 		state.passenger_window = input->is_action_just_pressed("passenger_window");
 		state.bonnet = input->is_action_just_pressed("bonnet");
 		state.trunk = input->is_action_just_pressed("trunk");
+		state.driver_door = input->is_action_just_pressed("driver_door");
+		state.push = input->is_action_pressed("push_car");
 
 		for (int i = 0; i < int(sizeof(GEAR_ACTIONS) / sizeof(GEAR_ACTIONS[0])); i++) {
 			if (input->is_action_just_pressed(GEAR_ACTIONS[i])) {
@@ -89,18 +91,21 @@ void CarInput::update(double p_delta, bool p_enabled) {
 		}
 	}
 
+	state.steer_held = Math::abs(steer_target) > 0.05;
 	if (device == DEVICE_KEYBOARD) {
 		// Keys are on/off: ramp, and return the steering to centre faster than it turns in.
 		const bool returning = Math::abs(steer_target) < Math::abs(state.steer) || steer_target * state.steer < 0.0;
 		state.steer = Math::move_toward(state.steer, steer_target, (returning ? STEER_RETURN_SPEED : STEER_SPEED) * p_delta);
 		state.throttle = Math::move_toward(state.throttle, throttle_target, PEDAL_SPEED * p_delta);
 		state.brake = Math::move_toward(state.brake, brake_target, PEDAL_SPEED * p_delta);
-		state.clutch = Math::move_toward(state.clutch, clutch_target, PEDAL_SPEED * p_delta);
+		state.clutch = Math::move_toward(state.clutch, clutch_target, (clutch_target < state.clutch && pulling_away && throttle_target > 0.2 ? CLUTCH_RELEASE_SPEED : PEDAL_SPEED) * p_delta);
 	} else {
 		state.steer = Math::clamp(steer_target, -1.0, 1.0);
 		state.throttle = throttle_target;
 		state.brake = brake_target;
-		state.clutch = clutch_target;
+		// A gamepad's clutch is a button too: it rises over a second when let go. A wheel's
+		// clutch pedal is the player's own foot.
+		state.clutch = device == DEVICE_WHEEL ? clutch_target : Math::move_toward(state.clutch, clutch_target, (clutch_target < state.clutch && pulling_away && throttle_target > 0.2 ? CLUTCH_RELEASE_SPEED : PEDAL_SPEED) * p_delta);
 	}
 
 	rumble_cooldown -= p_delta;
@@ -118,4 +123,12 @@ void CarInput::rumble(double p_weak, double p_strong) {
 	if (p_weak > 0.02 || p_strong > 0.02) {
 		Input::get_singleton()->start_joy_vibration(pad, Math::clamp(p_weak, 0.0, 1.0), Math::clamp(p_strong, 0.0, 1.0), 0.1);
 	}
+}
+
+void CarInput::force_feedback(double p_force) {
+	if (device != DEVICE_WHEEL) {
+		ffb.close();
+		return;
+	}
+	ffb.set_force(p_force);
 }

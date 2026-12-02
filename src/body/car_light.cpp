@@ -1,5 +1,7 @@
 #include "body/car_light.h"
 
+#include <vector>
+
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/omni_light3d.hpp>
 #include <godot_cpp/classes/spot_light3d.hpp>
@@ -24,12 +26,26 @@ void CarLight::_ready() {
 
 void CarLight::_setup() {
 	// Lit copies of each lens material: the model's look, plus emission we can turn up.
+	// A part is a lens mesh, or a node holding them (a PartCutter's cut-out pieces).
+	std::vector<MeshInstance3D *> lenses;
 	for (int i = 0; i < parts.size(); i++) {
-		MeshInstance3D *mesh = Object::cast_to<MeshInstance3D>(get_node_or_null(parts[i]));
-		if (!mesh || mesh->get_mesh().is_null()) {
-			WARN_PRINT(vformat("CarLight: %s is not a mesh.", parts[i]));
-			continue;
+		Node *node = get_node_or_null(parts[i]);
+		MeshInstance3D *mesh = Object::cast_to<MeshInstance3D>(node);
+		if (mesh && mesh->get_mesh().is_valid()) {
+			lenses.push_back(mesh);
+		} else if (node) {
+			const TypedArray<Node> found = node->find_children("*", "MeshInstance3D", true, false);
+			for (int k = 0; k < found.size(); k++) {
+				lenses.push_back(Object::cast_to<MeshInstance3D>(found[k]));
+			}
+			if (found.is_empty()) {
+				WARN_PRINT(vformat("CarLight: %s has no lens meshes.", parts[i]));
+			}
+		} else {
+			WARN_PRINT(vformat("CarLight: %s not found.", parts[i]));
 		}
+	}
+	for (MeshInstance3D *mesh : lenses) {
 		for (int s = 0; s < mesh->get_surface_override_material_count(); s++) {
 			Ref<BaseMaterial3D> original = mesh->get_active_material(s);
 			Ref<BaseMaterial3D> lit;
@@ -93,6 +109,8 @@ double CarLight::get_level() const {
 			return car->is_indicator_lit(true) ? 1.0 : 0.0;
 		case KIND_INDICATOR_RIGHT:
 			return car->is_indicator_lit(false) ? 1.0 : 0.0;
+		case KIND_DOME:
+			return car->get_opening(CarBody::OPENING_DRIVER_DOOR) > 0.02 ? 1.0 : 0.0;
 	}
 	return 0.0;
 }
@@ -144,7 +162,7 @@ void CarLight::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_shadows", "on"), &CarLight::set_shadows);
 	ClassDB::bind_method(D_METHOD("get_shadows"), &CarLight::get_shadows);
 
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Headlight,High beam,Tail + brake,Brake,Reverse,Indicator left,Indicator right"), "set_kind", "get_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Headlight,High beam,Tail + brake,Brake,Reverse,Indicator left,Indicator right,Dome (door open)"), "set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "parts", PROPERTY_HINT_ARRAY_TYPE, "NodePath"), "set_parts", "get_parts");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "color"), "set_color", "get_color");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "glow", PROPERTY_HINT_RANGE, "0,32,0.1"), "set_glow", "get_glow");
@@ -163,6 +181,7 @@ void CarLight::_bind_methods() {
 	BIND_ENUM_CONSTANT(KIND_REVERSE);
 	BIND_ENUM_CONSTANT(KIND_INDICATOR_LEFT);
 	BIND_ENUM_CONSTANT(KIND_INDICATOR_RIGHT);
+	BIND_ENUM_CONSTANT(KIND_DOME);
 	BIND_ENUM_CONSTANT(CAST_NONE);
 	BIND_ENUM_CONSTANT(CAST_SPOT);
 	BIND_ENUM_CONSTANT(CAST_OMNI);

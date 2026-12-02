@@ -28,10 +28,10 @@ void GaugeNeedle::_process(double p_delta) {
 			value = car->get_engine_rpm();
 			break;
 		case SOURCE_COOLANT_TEMP:
-			value = car->get_coolant_temp();
+			value = car->get_coolant_gauge_temp();
 			break;
 		case SOURCE_FUEL:
-			value = car->is_ignition_on() ? car->get_fuel_level() : 0.0; // the gauge needs power
+			value = car->is_ignition_on() ? car->get_fuel_gauge() : 0.0; // the gauge needs power
 			break;
 		case SOURCE_OIL_PRESSURE:
 			value = car->get_oil_pressure();

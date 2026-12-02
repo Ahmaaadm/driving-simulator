@@ -28,6 +28,7 @@ public:
 		KIND_REVERSE,
 		KIND_INDICATOR_LEFT,
 		KIND_INDICATOR_RIGHT,
+		KIND_DOME, // the interior light: on while the driver's door is open
 	};
 	enum Cast {
 		CAST_NONE,

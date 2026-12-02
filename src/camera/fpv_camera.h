@@ -24,6 +24,14 @@ class FPVCamera : public godot::Camera3D {
 public:
 	void _ready() override;
 	void _process(double p_delta) override;
+	// Ease the view onto a cockpit part (the radio): from the head to just in front of `p_target`'s
+	// -Z face, looking at it. nullptr eases back.
+	void set_focus(godot::Node3D *p_target);
+	// Turn the view (from the seat) to a point in car space and zoom to this field of view,
+	// easing there and back (the tutorial points things out with it).
+	void look_at_car_point(const godot::Vector3 &p_point, double p_fov);
+	void clear_look();
+	bool is_focused() const { return focus_ref.get() != nullptr; }
 	void _physics_process(double p_delta) override;
 	void _unhandled_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
@@ -88,6 +96,14 @@ private:
 	// Shake.
 	godot::Ref<godot::FastNoiseLite> noise;
 	double noise_time = 0.0;
+	double engine_time = 0.0;
+	NodeRef<godot::Node3D> focus_ref;
+	godot::Transform3D focus_last; // where the focus was, to ease back from
+	double focus_amount = 0.0;
+	godot::Vector3 look_point;
+	double look_fov = 40.0;
+	bool has_look = false;
+	double look_amount = 0.0;
 	double bump_energy = 0.0;
 	godot::Vector3 last_velocity;
 	godot::LocalVector<double> last_compression;
@@ -97,5 +113,7 @@ private:
 	double mouse_yaw = 0.0;
 	double mouse_pitch = 0.0;
 	double glance_yaw = 0.0; // look left / right / back
+	double reverse_yaw = 0.0; // turned round while reversing
+	bool rear_camera_car = false; // the car has a rear camera screen: no need to turn round
 	double idle_time = 0.0;
 };

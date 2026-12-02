@@ -100,7 +100,7 @@ void WheelGizmos::_process(double p_delta) {
 		const Vector3 contact = wheel->get_contact_point() + up * TRAIL_LIFT;
 
 		// Load.
-		const double grip = Math::clamp(double(wheel->get_skidinfo()), 0.0, 1.0);
+		const double grip = Math::clamp(car->get_wheel_skid(i), 0.0, 1.0);
 		_line(contact, contact + up * car->get_wheel_load(i) * METRES_PER_NEWTON_LOAD, SLIDE_COLOR.lerp(GRIP_COLOR, grip));
 
 		// Where the wheel points vs where it travels: the angle between them is the slip angle.
@@ -169,7 +169,7 @@ void WheelGizmos::_record_trails() {
 	const Vector3 up = car->get_global_basis().get_column(1).normalized();
 	for (int i = 0; i < count; i++) {
 		const VehicleWheel3D *wheel = car->get_wheel(i);
-		const bool skidding = wheel->is_in_contact() && wheel->get_skidinfo() < SKID_GRIP && car->get_linear_velocity().length() > 1.0;
+		const bool skidding = wheel->is_in_contact() && car->get_wheel_skid(i) < SKID_GRIP && car->get_linear_velocity().length() > 1.0;
 		const Vector3 contact = wheel->get_contact_point() + up * TRAIL_LIFT;
 		if (skidding && was_skidding[i] && contact.distance_to(last_contacts[i]) < 5.0) {
 			skids.add({ last_contacts[i], contact, time }, SKID_CAPACITY);

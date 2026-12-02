@@ -42,6 +42,7 @@ double blend(double p_delta, double p_time) {
 } // namespace
 
 void FPVCamera::_ready() {
+	add_to_group("fpv_camera");
 	CarController *car = car_ref.get();
 	// Placed every rendered frame from the car's interpolated transform.
 	set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
@@ -68,8 +69,8 @@ void FPVCamera::_unhandled_input(const Ref<InputEvent> &p_event) {
 		}
 		return;
 	}
-	if (!is_current()) {
-		return;
+	if (!is_current() || focus_ref.get()) {
+		return; // focused on the radio: the mouse is for its buttons
 	}
 	Input *input = Input::get_singleton();
 
@@ -162,11 +163,11 @@ void FPVCamera::_process(double p_delta) {
 	const Vector3 shake = _shake(p_delta);
 
 	const Transform3D car_transform = car->get_global_transform_interpolated();
-	const Vector3 eye = car_transform.xform(head->get_position() + seat_offset + head_offset + shake);
+	Vector3 eye = car_transform.xform(head->get_position() + seat_offset + head_offset + shake);
 
 	// The car drives along its +Z, a camera looks along its -Z: turn the car's basis around.
 	Basis basis = car_transform.basis.orthonormalized() * Basis(Vector3(0, 1, 0), Math::PI);
-	const double yaw = apex_yaw + mouse_yaw + glance_yaw;
+	const double yaw = apex_yaw + mouse_yaw + glance_yaw + reverse_yaw;
 	const double pitch = mouse_pitch + nod;
 	basis = basis * Basis::from_euler(Vector3(Math::deg_to_rad(pitch), Math::deg_to_rad(yaw), 0.0));
 
@@ -178,8 +179,64 @@ void FPVCamera::_process(double p_delta) {
 		basis = Basis(forward.normalized(), roll * horizon_level) * basis;
 	}
 
+	double fov = base_fov + speed_fov_boost * Math::clamp(car->get_speed_kmh() / 200.0, 0.0, 1.0);
+
+	// Looking at a point of the car from the seat (the tutorial): turn the head to it, zoom in.
+	look_amount = Math::move_toward(look_amount, has_look ? 1.0 : 0.0, p_delta / 0.6);
+	if (look_amount > 0.0) {
+		const double k = look_amount * look_amount * (3.0 - 2.0 * look_amount);
+		const Vector3 up = car_transform.basis.get_column(1).normalized();
+		const Vector3 target = car_transform.xform(look_point);
+		const Basis look_basis = Basis::looking_at(target - eye, up);
+		basis = Basis(basis.get_rotation_quaternion().slerp(look_basis.get_rotation_quaternion(), k));
+		fov = Math::lerp(fov, look_fov, k);
+	}
+
+	// Focus on a cockpit part: lean in front of it and look at it.
+	Node3D *focus = focus_ref.get();
+	focus_amount = Math::move_toward(focus_amount, focus ? 1.0 : 0.0, p_delta / 0.45);
+	if (focus) {
+		// Kept relative to the car (both from the physics transforms), then placed with the
+		// interpolated transform the car is drawn with: at speed the physics position runs a
+		// step ahead of the picture, which shook the view, and a world position would be left
+		// behind as the car drives on.
+		focus_last = car->get_global_transform().affine_inverse() * focus->get_global_transform();
+	}
+	if (focus_amount > 0.0) {
+		const double k = focus_amount * focus_amount * (3.0 - 2.0 * focus_amount);
+		const Transform3D focus_world = car_transform * focus_last;
+		const Vector3 target = focus_world.origin;
+		const Vector3 front = -focus_world.basis.get_column(2).normalized(); // the part's face looks down its -Z
+		const Vector3 up = car_transform.basis.get_column(1).normalized();
+		// From nearly level in front of it (a radio tilted back under a dash lip is still seen
+		// whole), aimed a little below it: it sits in the upper half of the screen, above the
+		// radio card. "Level" and "up" are the car's, so the view rides with the car.
+		Vector3 level = front - up * front.dot(up);
+		level = level.length_squared() > 0.001 ? level.normalized() : front;
+		const Vector3 approach = (front * 0.35 + level * 0.65).normalized();
+		const Vector3 focus_eye = target + approach * 0.33;
+		const Basis focus_basis = Basis::looking_at(target - up * 0.07 - focus_eye, up);
+		eye = eye.lerp(focus_eye, k);
+		basis = Basis(basis.get_rotation_quaternion().slerp(focus_basis.get_rotation_quaternion(), k));
+		fov = Math::lerp(fov, 50.0, k);
+	}
+
 	set_global_transform(Transform3D(basis, eye));
-	set_fov(base_fov + speed_fov_boost * Math::clamp(car->get_speed_kmh() / 200.0, 0.0, 1.0));
+	set_fov(fov);
+}
+
+void FPVCamera::look_at_car_point(const Vector3 &p_point, double p_fov) {
+	look_point = p_point;
+	look_fov = p_fov;
+	has_look = true;
+}
+
+void FPVCamera::clear_look() {
+	has_look = false;
+}
+
+void FPVCamera::set_focus(Node3D *p_target) {
+	focus_ref.set(p_target);
 }
 
 void FPVCamera::_update_head_offset(double p_delta) {
@@ -217,6 +274,17 @@ void FPVCamera::_update_look(double p_delta) {
 	}
 	glance_yaw = Math::lerp(glance_yaw, glance_target, blend(p_delta, 0.04));
 
+	// Reversing: turn round to look out of the rear window, over the shoulder away from the
+	// driver's door (the mouse still works on top). Not in a car with a rear camera: its
+	// driver watches the screen.
+	double reverse_target = 0.0;
+	if (car->is_in_reverse() && !rear_camera_car) {
+		const Node3D *head = Object::cast_to<Node3D>(car->get_node_or_null("DriverHead"));
+		const bool left_hand_drive = !head || head->get_position().x >= 0.0; // +X is the car's left
+		reverse_target = left_hand_drive ? -150.0 : 150.0;
+	}
+	reverse_yaw = Math::lerp(reverse_yaw, reverse_target, blend(p_delta, 0.12));
+
 	// Mouse look drifts back to centre once the player lets go while driving.
 	idle_time += p_delta;
 	if (idle_time > RECENTER_DELAY && car->get_linear_velocity().length() > RECENTER_MIN_SPEED) {
@@ -236,7 +304,10 @@ Vector3 FPVCamera::_shake(double p_delta) {
 	const double bump = bump_energy * camera_shake * 2.0;
 	// Drivetrain shudder (tall-gear launch, lugging): a strong low rumble, felt even with little shake.
 	const double judder = car->get_judder() * (0.3 + camera_shake) * 0.006;
-	return Vector3(
+	// Engine shake through the seat (a diesel under the cab): fast, small, mostly vertical.
+	const double engine = car->get_engine_vibration() * (0.3 + camera_shake) * 0.0022;
+	engine_time += p_delta * (12.0 + car->get_engine_rpm() / 60.0);
+	return Vector3(noise->get_noise_2d(400.0, engine_time) * engine * 0.5, noise->get_noise_2d(500.0, engine_time) * engine, 0.0) + Vector3(
 			noise->get_noise_2d(noise_time, 0.0) * road,
 			noise->get_noise_2d(0.0, noise_time) * road + noise->get_noise_2d(100.0, noise_time * 1.6) * bump +
 					noise->get_noise_2d(200.0, noise_time * 0.5) * judder,
@@ -254,6 +325,15 @@ void FPVCamera::set_seat_offset(const Vector3 &p_value) {
 
 void FPVCamera::set_car(CarController *p_car) {
 	car_ref.set(p_car);
+	// Does it have a rear camera screen? (Then reversing doesn't turn the view round.)
+	rear_camera_car = false;
+	if (p_car) {
+		const TypedArray<Node> displays = p_car->find_children("*", "DigitalDisplay", true, false);
+		for (int i = 0; i < displays.size(); i++) {
+			const Node *display = Object::cast_to<Node>(displays[i]);
+			rear_camera_car = rear_camera_car || bool(display->get("rear_camera"));
+		}
+	}
 	if (is_inside_tree()) {
 		// Another car (the garage swapped it): its own seat position, fresh head motion.
 		seat_offset = Vector3();
@@ -305,6 +385,10 @@ void FPVCamera::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_seat_offset"), &FPVCamera::get_seat_offset);
 	ClassDB::bind_method(D_METHOD("set_head_movement", "intensity"), &FPVCamera::set_head_movement);
 	ClassDB::bind_method(D_METHOD("get_head_movement"), &FPVCamera::get_head_movement);
+	ClassDB::bind_method(D_METHOD("set_focus", "target"), &FPVCamera::set_focus);
+	ClassDB::bind_method(D_METHOD("look_at_car_point", "point", "fov"), &FPVCamera::look_at_car_point);
+	ClassDB::bind_method(D_METHOD("clear_look"), &FPVCamera::clear_look);
+	ClassDB::bind_method(D_METHOD("is_focused"), &FPVCamera::is_focused);
 	ClassDB::bind_method(D_METHOD("set_camera_shake", "intensity"), &FPVCamera::set_camera_shake);
 	ClassDB::bind_method(D_METHOD("get_camera_shake"), &FPVCamera::get_camera_shake);
 	ClassDB::bind_method(D_METHOD("set_horizon_level", "amount"), &FPVCamera::set_horizon_level);

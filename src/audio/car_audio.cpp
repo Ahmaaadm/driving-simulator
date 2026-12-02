@@ -1,4 +1,7 @@
 #include "audio/car_audio.h"
+#include "world/weather.h"
+
+#include <godot_cpp/classes/scene_tree.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -56,9 +59,14 @@ void CarAudio::_ready() {
 	wind_band.bandpass(500.0, 0.6, rate);
 	click_band.bandpass(3200.0, 2.0, rate);
 	crash_low.lowpass(900.0, 0.7, rate);
+	grind_band.bandpass(2400.0, 1.5, rate);
+	knock_band.bandpass(1300.0, 3.0, rate);
+	splash_band.bandpass(900.0, 0.8, rate);
+	misfire_gain.current = 1.0;
 
 	last_gear = car->get_gear();
 	last_ignition = car->is_ignition_on();
+	last_running = car->is_engine_running();
 	for (int i = 0; i < CarBody::OPENING_COUNT; i++) {
 		last_opening[i] = car->get_body().get_opening(CarBody::Opening(i));
 	}
@@ -67,13 +75,13 @@ void CarAudio::_ready() {
 	engine_fade = car->is_engine_running() ? 1.0 : 0.0;
 }
 
-CarAudio::Sample CarAudio::_load(const String &p_name) const {
+CarAudio::Sample CarAudio::_load(const String &p_name, bool p_fallback) const {
 	Sample sample;
 	// The car's own pack first, then the shared one (tyres, road, key, horn...).
 	String path = sound_folder.path_join(p_name + String(".wav"));
 	if (!ResourceLoader::get_singleton()->exists(path)) {
 		path = fallback_folder.path_join(p_name + String(".wav"));
-		if (fallback_folder.is_empty() || !ResourceLoader::get_singleton()->exists(path)) {
+		if (!p_fallback || fallback_folder.is_empty() || !ResourceLoader::get_singleton()->exists(path)) {
 			return sample;
 		}
 	}
@@ -130,6 +138,8 @@ void CarAudio::_load_pack() {
 	tyre_squeal = _load("tyre_squeal");
 	road = _load("road_interior");
 	horn = _load("horn");
+	engine_stop = _load("engine_stop", false);
+	reverse_beeper = _load("reverse_beeper", false);
 	indicator_on = _load("indicator_on");
 	indicator_off = _load("indicator_off");
 	window_motor = _load("window_motor");
@@ -238,10 +248,21 @@ void CarAudio::_physics_process(double p_delta) {
 		last_opening[i] = now;
 	}
 	horn_on = car->is_horn_on();
+	beeper_on = car->is_ignition_on() && car->get_gear() < 0;
+	// The engine stopping (key off or a stall): the pack's shutdown sound.
+	const bool running_now = car->is_engine_running();
+	if (last_running && !running_now) {
+		_play(engine_stop, 0.9, true);
+	}
+	last_running = running_now;
 
 	const bool now_cranking = car->is_engine_cranking();
 	if (now_cranking && !last_cranking) {
-		_play(engine_start, 1.0, true);
+		if (car->is_cranking_weak()) {
+			click.trigger(0.9, 0.035, rate); // the solenoid clunks in; the starter can only grind
+		} else {
+			_play(engine_start, 1.0, true);
+		}
 	} else if (!now_cranking && last_cranking && !car->is_engine_running()) {
 		// Key let go before the engine caught: the starter stops (cut the start recording).
 		for (Voice &voice : voices) {
@@ -303,7 +324,8 @@ void CarAudio::_process(double p_delta) {
 		}
 		const double load = Math::max(car->get_wheel_load(i), 0.0);
 		const double sideways = Math::clamp((Math::abs(car->get_wheel_slip_angle(i)) - SQUEAL_SLIP_START) / SQUEAL_SLIP_RANGE, 0.0, 1.0);
-		const double spin = Math::clamp((0.35 - double(wheel->get_skidinfo())) / 0.35, 0.0, 1.0) * 0.5;
+		// Spinning up or locking: the slip ratio well past the tyre's peak.
+		const double spin = Math::clamp((Math::abs(car->get_wheel_slip_ratio(i)) - 0.2) / 0.3, 0.0, 1.0) * 0.5;
 		slide_sum += Math::max(sideways, spin) * load;
 		load_sum += load;
 	}
@@ -311,10 +333,8 @@ void CarAudio::_process(double p_delta) {
 	const double car_speed = car->get_linear_velocity().length();
 
 	// Muffle engine and road while the camera is in the cockpit.
-	const Camera3D *camera = get_viewport()->get_camera_3d();
 	const Node3D *head = Object::cast_to<Node3D>(car->get_node_or_null("DriverHead"));
-	const Vector3 cabin = head ? head->get_global_position() : car->get_global_position();
-	const bool in_cockpit = camera && camera->get_global_position().distance_to(cabin) < 1.2;
+	const bool in_cockpit = car->get_camera_distance(head ? head->get_position() : Vector3()) < 1.2;
 	const CarBody &body = car->get_body();
 	cabin_open = Math::max(body.get_opening(CarBody::OPENING_DRIVER_WINDOW), body.get_opening(CarBody::OPENING_PASSENGER_WINDOW));
 	const double cockpit_cutoff = Math::lerp(COCKPIT_CUTOFF, 9000.0, cabin_open * 0.85);
@@ -346,6 +366,71 @@ void CarAudio::_process(double p_delta) {
 	judder.to(car->get_judder(), frames);
 	speed.to(car_speed, frames);
 	squeal.to(squeal_level, frames);
+	{
+		// Loud in a manual reverse (straight-cut idler gear), faint in an automatic.
+		const bool reversing = car->get_gear() < 0 && running && car->get_clutch_pedal() < 0.5;
+		const double moving = Math::clamp(car_speed / 2.0, 0.0, 1.0);
+		const double amount = car->get_gearbox_mode() == Drivetrain::MODE_AUTOMATIC ? 0.25 : 1.0;
+		whine.to(reversing ? 0.05 * amount * (0.3 + 0.7 * moving) * (0.6 + 0.4 * throttle) : 0.0, frames);
+		whine_hz.to(Math::max(engine_rpm, 300.0) / 60.0 * 17.0, frames);
+	}
+	{
+		// A dead engine turning over: slowly on a weak starter, or driven by the wheels.
+		const bool weak_crank = car->is_cranking_weak();
+		const bool motoring = car->is_engine_motoring();
+		const double turning = Math::clamp(Math::abs(engine_rpm) / 150.0, 0.0, 1.0);
+		turnover.to(!running && (weak_crank || motoring) ? (weak_crank ? 0.32 : 0.26) * turning : 0.0, frames);
+		turnover_rpm.to(Math::abs(engine_rpm), frames);
+		starter_whine.to(weak_crank ? 0.05 * Math::clamp(engine_rpm / 40.0, 0.0, 1.0) : 0.0, frames);
+		turnover_band.lowpass(380.0, 0.9, rate);
+	}
+	{
+		// The turbo: a thin whistle that climbs with shaft speed (boost and revs), and sighs
+		// away when the throttle closes.
+		const double boost = running ? car->get_boost() : 0.0;
+		const double revs = Math::clamp(engine_rpm / Math::max(car->get_redline_rpm(), 1.0), 0.0, 1.0);
+		turbo.to(turbo_whistle * 0.018 * Math::pow(boost, 1.5) * (0.4 + 0.6 * revs), frames);
+		const double whistle_hz = 1600.0 + 4400.0 * boost * (0.35 + 0.65 * revs);
+		turbo_hz.to(whistle_hz, frames);
+		turbo_band.bandpass(whistle_hz, 6.0, rate);
+	}
+
+	{
+		// Gears clashing: a harsh, buzzing grind at the dog teeth's meshing rate.
+		grind.to(car->is_grinding_gears() ? 0.35 : 0.0, frames);
+		grind_hz.to(Math::clamp(Math::abs(engine_rpm) / 60.0 * 12.0, 120.0, 900.0), frames);
+		// A damaged engine knocks once a turn; it misfires with a stumble and an exhaust pop.
+		knock_level.to(running ? car->get_engine_knock() * 0.5 : 0.0, frames);
+		knock_rpm.to(Math::max(engine_rpm, 100.0), frames);
+		const bool misfiring = running && car->is_misfiring();
+		misfire_gain.to(misfiring ? 0.35 : 1.0, frames);
+		if (misfiring && !last_misfire) {
+			click.trigger(0.5, 0.025, rate);
+		}
+		last_misfire = misfiring;
+		// A flat tyre: its sidewall slaps the road once a turn; in a puddle, a splash.
+		double flat = 0.0, turns = 0.0, water = 0.0;
+		for (int i = 0; i < car->get_wheel_count(); i++) {
+			const double pressure = car->get_tyre_pressure(i) / Math::max(car->get_tyre_pressure_setting(), 0.1);
+			if (pressure < 0.5) {
+				flat = Math::max(flat, 1.0 - pressure / 0.5);
+				turns = Math::abs(car->get_wheel_spin(i)) / Math::TAU;
+			}
+		}
+		flap.to(Math::min(1.0, car_speed / 4.0) * flat * 0.6, frames);
+		flap_hz.to(turns, frames);
+		if (Weather *weather = Object::cast_to<Weather>(car->get_tree()->get_first_node_in_group("weather"))) {
+			for (int i = 0; i < car->get_wheel_count(); i++) {
+				if (car->get_wheel(i)->is_in_contact()) {
+					water = Math::max(water, weather->get_water_depth(car->get_wheel(i)->get_contact_point()));
+				}
+			}
+		}
+		if (water > 4.0 && car_speed > 3.0 && (water > last_water + 2.0 || UtilityFunctions::randf() < 0.05)) {
+			splash.trigger(Math::min(1.0, water / 20.0 * car_speed / 15.0), 0.35, rate);
+		}
+		last_water = water;
+	}
 
 	wind_band.bandpass(300.0 + car_speed * 10.0, 0.7, rate);
 	squeal_wobble = Math::clamp(squeal_wobble + noise.white() * 0.01, -0.04, 0.04);
@@ -453,6 +538,19 @@ double CarAudio::_engine_sample() {
 	}
 	// Lugging / clutch judder: the whole sound pulses.
 	out *= 1.0 + shudder * 0.6 * Math::sin(dsp::TAU * JUDDER_HZ * time);
+	out *= misfire_gain.next(); // a cylinder missing: the note stumbles
+	// Knocking: a hard metallic tap once per turn of the crank.
+	const double knocking = knock_level.next();
+	const double knock_turn = knock_rpm.next() / 60.0;
+	knock_phase += knock_turn / rate;
+	if (knock_phase >= 1.0) {
+		knock_phase -= 1.0;
+		if (knocking > 0.01) {
+			knock_hit.trigger(knocking, 0.012, rate);
+		}
+	}
+	const double tap = knock_hit.next();
+	out += (knock_band.process(noise.white()) * 1.5 + Math::sin(dsp::TAU * 1300.0 * time) * 0.5) * tap;
 	const double volume = (0.6 + 0.4 * engine_load) * (0.75 + 0.25 * Math::min(1.0, engine_rpm / 6000.0));
 	return out * volume * level * ENGINE_GAIN;
 }
@@ -471,6 +569,42 @@ double CarAudio::_effects_sample() {
 		road_position = wrap(road_position + (0.75 + Math::min(car_speed, 50.0) / 50.0 * 0.5) * road.rate / rate, road.data.size());
 	}
 	out += wind_band.process(noise.white()) * Math::min(1.5, Math::pow(car_speed / 40.0, 2.0)) * 0.4 * (1.0 + 2.5 * cabin_open);
+
+	// Reverse gear whine: straight-cut teeth sing at a pitch set by the revs.
+	const double whine_level = whine.next();
+	const double whine_freq = whine_hz.next();
+	if (whine_level > 0.0005) {
+		whine_phase = Math::fmod(whine_phase + whine_freq / rate, 1.0);
+		out += (Math::sin(dsp::TAU * whine_phase) + 0.35 * Math::sin(dsp::TAU * 2.0 * whine_phase)) * whine_level;
+	}
+	// Turning over: one compression stroke per half turn (four cylinders), each a dull puff
+	// that also bogs the starter motor down.
+	const double turn_level = turnover.next();
+	const double turn_rpm = turnover_rpm.next();
+	const double whine_starter = starter_whine.next();
+	if (turn_level > 0.0005 || whine_starter > 0.0005) {
+		turnover_phase = Math::fmod(turnover_phase + turn_rpm / 60.0 * 2.0 / rate, 1.0);
+		const double puff = Math::exp(-turnover_phase * 7.0);
+		out += turnover_band.process(noise.white()) * puff * turn_level * 2.2 + Math::sin(dsp::TAU * turnover_phase) * puff * turn_level * 0.35;
+		const double motor_hz = Math::max(turn_rpm, 20.0) * 2.6 * (1.0 - 0.25 * puff);
+		starter_phase = Math::fmod(starter_phase + motor_hz / rate, 1.0);
+		out += (Math::sin(dsp::TAU * starter_phase) + 0.5 * Math::sin(dsp::TAU * 3.0 * starter_phase)) * whine_starter * (0.6 + 0.4 * (1.0 - puff));
+	}
+	const double turbo_level = turbo.next();
+	const double turbo_freq = turbo_hz.next();
+	if (turbo_level > 0.0002) {
+		turbo_phase = Math::fmod(turbo_phase + turbo_freq / rate, 1.0);
+		// A pure tone with a breath of air around it.
+		out += (Math::sin(dsp::TAU * turbo_phase) * 0.8 + turbo_band.process(noise.white()) * 0.6) * turbo_level;
+	}
+	// Reverse beeper (buses, trucks): its loop while in reverse.
+	beeper_level = Math::move_toward(beeper_level, beeper_on ? 1.0 : 0.0, 1.0 / (0.01 * rate));
+	if (reverse_beeper.valid() && beeper_level > 0.0) {
+		out += read_loop(reverse_beeper.data, beeper_position) * beeper_level * 0.55;
+		beeper_position = wrap(beeper_position + reverse_beeper.rate / rate, reverse_beeper.data.size());
+	} else {
+		beeper_position = 0.0; // each time it starts with a beep
+	}
 
 	// Horn (held) and window motor: loops faded in and out over a few milliseconds.
 	horn_level = Math::move_toward(horn_level, horn_on ? 1.0 : 0.0, 1.0 / (0.012 * rate));
@@ -500,6 +634,27 @@ double CarAudio::_effects_sample() {
 			ratchet_timer = 0.045;
 		}
 	}
+
+	// Gears grinding, a flat tyre slapping, splashes.
+	const double grinding = grind.next();
+	const double grind_freq = grind_hz.next();
+	if (grinding > 0.001) {
+		grind_phase = Math::fmod(grind_phase + grind_freq / rate, 1.0);
+		const double teeth = grind_phase < 0.5 ? 1.0 : -1.0; // a buzzing square
+		out += (grind_band.process(noise.white()) * 0.8 + teeth * 0.25) * grinding * (0.6 + 0.4 * Math::sin(dsp::TAU * 23.0 * time));
+	}
+	const double flapping = flap.next();
+	const double flap_freq = flap_hz.next();
+	if (flapping > 0.001) {
+		flap_phase += flap_freq / rate;
+		if (flap_phase >= 1.0) {
+			flap_phase -= 1.0;
+			flap_hit.trigger(flapping, 0.04, rate);
+		}
+	}
+	const double slap = flap_hit.next();
+	out += (Math::sin(dsp::TAU * 90.0 * time) * 0.8 + crash_low.process(noise.white()) * 0.4) * slap;
+	out += splash_band.process(noise.white()) * splash.next() * 1.4;
 
 	// Suspension thump, clicks and crashes.
 	const double thud = thump.next();
@@ -545,6 +700,9 @@ void CarAudio::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_engine_position", "position"), &CarAudio::set_engine_position);
 	ClassDB::bind_method(D_METHOD("get_engine_position"), &CarAudio::get_engine_position);
 	ClassDB::bind_method(D_METHOD("get_squeal_level"), &CarAudio::get_squeal_level);
+	ClassDB::bind_method(D_METHOD("set_turbo_whistle", "level"), &CarAudio::set_turbo_whistle);
+	ClassDB::bind_method(D_METHOD("get_turbo_whistle"), &CarAudio::get_turbo_whistle);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "turbo_whistle", PROPERTY_HINT_RANGE, "0,1,0.05"), "set_turbo_whistle", "get_turbo_whistle");
 	ClassDB::bind_method(D_METHOD("set_record_seconds", "seconds"), &CarAudio::set_record_seconds);
 	ClassDB::bind_method(D_METHOD("get_record_seconds"), &CarAudio::get_record_seconds);
 	ClassDB::bind_method(D_METHOD("set_record_path", "path"), &CarAudio::set_record_path);

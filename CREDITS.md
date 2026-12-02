@@ -1,5 +1,14 @@
 # Credits
 
+## Music
+
+- Start menu loop: "Cool Hip Hop Loop" by sergequadrado (Pixabay, file id 275527), under the
+  [Pixabay Content License](https://pixabay.com/service/license-summary/): free to use in a game, no attribution
+  required (credited anyway); not to be redistributed on its own. `game/audio/menu/menu_loop.mp3`.
+
+- Default radio song: "دعي قلبي" (Da'i Qalbi), sung by Bassam Shams (المنشد بسام شمص),
+  `game/audio/radio/`, supplied by the project owner. Its rights must be cleared before the game is distributed.
+
 ## 3D models
 
 - **Toyota Corolla Levin AE92 GT APEX Kouki** by [Nix_Dektara](https://sketchfab.com/Nix_Dektara)
@@ -22,14 +31,52 @@ All from [Freesound](https://freesound.org), released under [CC0](https://creati
 - Horn: "camry horn.wav" by vacuumfan7072 — https://freesound.org/s/322130/
 - Indicator relay: "Car blinker" by Audy_Leonard — https://freesound.org/s/431816/
 - Electric windows: "Car Windows Down, Up" by microman502 — https://freesound.org/s/818301/
-- S600 engine loops: "car rev.wav" by erik90 — https://freesound.org/s/181460/
-- S600 start (V12 catching): "Lambo idle and rev.mp3" by cheesepuff — https://freesound.org/s/112075/
+- Mercedes engine loops (E320, E 400; `game/audio/mercedes/`): "car rev.wav" by erik90 — https://freesound.org/s/181460/
+- Minibus engine loops: "International 3800 bus engine" by chungus43A — https://freesound.org/s/721010/
+- Minibus start: "minibus_start.wav" by Mihacappy — https://freesound.org/s/868287/
+- Minibus shutdown: "bus_engine_shutdown_inside.wav" by 13FPanska_Sychra_Petr — https://freesound.org/s/379389/
+- Reverse beeper: "Truck Reverse Beeper.wav" by Disasteradio — https://freesound.org/s/197166/
+- Mercedes start (catching): "Lambo idle and rev.mp3" by cheesepuff — https://freesound.org/s/112075/
 
-- **Mercedes S-Class** by [dmas](https://sketchfab.com/dmastero)
-  — https://sketchfab.com/3d-models/mercedes-s-class-581e6ce2ba48448a96dc3512d9385bc2
+- **Mitsubishi_fuso_rosa** by Jean-llace cars™ ([Sketchfab](https://sketchfab.com/JeanWallace10))
+  — https://sketchfab.com/3d-models/mitsubishi-fuso-rosa-ad25f3eee0dd4049a1a949d3f356980d
   — licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
-  Used as the second car, a 1995 W140 S600 (`game/models/s_class/`); wheels, steering wheel, selector, windows,
-  bonnet, trunk, lights and mirrors are cut out of its merged meshes at runtime; the cluster, pedals and key were added.
+  Used as the minibus (`game/models/rosa/`), repainted white; wheels, steering wheel, gear lever and pedals are cut out at runtime.
+
+- **Truck Wheels** by HGowl ([Sketchfab](https://sketchfab.com/hgowl22))
+  — https://sketchfab.com/3d-models/truck-wheels-43876b554e364239baff169fbb40548c
+  — licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
+  The Rosa's wheels (`game/models/truck_wheels/`): the single front wheel and the rear duals, split, centred
+  and scaled to the Rosa's tyres by `tools/make_rosa_wheels.gd`.
+
+- **Car Radio** by [Nohal](https://sketchfab.com/nohal)
+  — https://sketchfab.com/3d-models/car-radio-174423542ed8409aaac4ebefcaa8d0ae
+  — licensed under [CC-BY-SA-4.0](http://creativecommons.org/licenses/by-sa/4.0/).
+  The head unit in every car (`game/models/car_radio/`, unmodified files); its printed display is covered at
+  runtime by a live one and its volume knob turns. As CC-BY-SA, modified versions of the model must keep that license.
+
+- **Some Mercedes...?** by [Barbo](https://sketchfab.com/barbo-autos)
+  — https://sketchfab.com/3d-models/some-mercedes-45a93d390c8442b0b5972081aa421322
+  — licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
+  Used as the 1982 Station Wagon (`game/models/mercedes2/`; its steering wheel is turned 20 degrees to sit centred); its gauges, lamps, pedals, shifter, stalk, mirrors, doors, bonnet and tailgate are made to work at runtime.
+
+- **2002 Mercedes-Benz E320 W210 4Matic Sedan** by Ddiaz Design ([Sketchfab](https://sketchfab.com/ddiaz-design))
+  — https://sketchfab.com/3d-models/2002-mercedes-benz-e320-w210-4matic-sedan-5ddd3b440cf0496782948d765b8ef0c4
+  — licensed under [CC-BY-NC-SA-4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/): **non-commercial only**, and
+  changes must be shared under the same licence. Used as the E320 (`game/models/w210/`); its wheels, steering wheel,
+  mirrors, lamps, selector, pedals, windows, bonnet and boot lid are cut out and made to work at runtime.
+
+- **2024 Toyota Land Cruiser 250 First Edition** by Ddiaz Design ([Sketchfab](https://sketchfab.com/ddiaz-design))
+  — https://sketchfab.com/3d-models/2024-toyota-land-cruiser-250-first-edition-26458d2f6450404d84dd70d42cd41ac4
+  — licensed under [CC-BY-NC-SA-4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/): **non-commercial only**, share
+  alike. Used as the Land Cruiser (`game/models/lc250/`); its screens are drawn live, its wheel, lever, pedals, mirrors,
+  lamps, door, windows, bonnet and tailgate made to work at runtime.
+
+- **Mercedes E Class W212** by Peter_D ([Sketchfab](https://sketchfab.com/better_peter))
+  — https://sketchfab.com/3d-models/mercedes-e-class-w212-119c5e10733142b197aa53b86f6aeb04
+  — licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
+  Used as the E 400 (`game/models/w212/`); its needles, wheel, stalk, pedals, wipers, mirrors, lamps, door, windows,
+  bonnet and boot lid are made to work at runtime.
 
 - **Putin** (driver character) by คⓇℝ𝐎𝐠𝓐ⓝ𝐓𝐚ŜＰ３𝐃➆ ([Sketchfab](https://sketchfab.com/whutdaheckisgoingononyouon))
   — https://sketchfab.com/3d-models/putin-b588a486cbcf45c6b98a3c6575d6a6b3

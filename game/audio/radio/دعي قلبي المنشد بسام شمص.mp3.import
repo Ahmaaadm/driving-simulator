@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://gcj75uh30wqw"
+path="res://.godot/imported/دعي قلبي المنشد بسام شمص.mp3-df3e017067c5f33e87af29410dfb1140.mp3str"
+
+[deps]
+
+source_file="res://audio/radio/دعي قلبي المنشد بسام شمص.mp3"
+dest_files=["res://.godot/imported/دعي قلبي المنشد بسام شمص.mp3-df3e017067c5f33e87af29410dfb1140.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

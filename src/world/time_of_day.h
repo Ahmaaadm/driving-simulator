@@ -28,6 +28,9 @@ public:
 	godot::DirectionalLight3D *get_sun() const { return sun_ref.get(); }
 	void set_world(godot::WorldEnvironment *p_value) { world_ref.set(p_value); }
 	godot::WorldEnvironment *get_world() const { return world_ref.get(); }
+	// Rain clouds: 0 = clear .. 1 = heavy rain (dim grey light, a grey sky, thicker haze).
+	void set_overcast(double p_value);
+	double get_overcast() const { return overcast; }
 
 protected:
 	static void _bind_methods();
@@ -45,7 +48,10 @@ private:
 	double day_sun_energy = 1.0;
 	godot::Color day_sky_top, day_sky_horizon, day_ground_horizon, day_ground_bottom;
 	double day_sky_energy = 1.0;
+	godot::Color day_fog_color;
 	double day_ambient_energy = 1.0;
+	double day_fog_density = 0.0;
+	double overcast = 0.0;
 };
 
 VARIANT_ENUM_CAST(TimeOfDay::Time);

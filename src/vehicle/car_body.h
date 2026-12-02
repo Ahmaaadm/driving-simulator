@@ -12,7 +12,7 @@
 //                stalk. Hazards blink both sides even with the ignition off.
 //   Windows:     electric, need the ignition: one press runs the glass all the way down or up
 //                (press again to reverse it).
-//   Bonnet/trunk: open only below walking speed.
+//   Bonnet/trunk/driver's door: open only below walking speed.
 class CarBody {
 public:
 	enum Opening {
@@ -20,6 +20,7 @@ public:
 		OPENING_PASSENGER_WINDOW,
 		OPENING_BONNET,
 		OPENING_TRUNK,
+		OPENING_DRIVER_DOOR,
 		OPENING_COUNT,
 	};
 

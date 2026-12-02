@@ -36,8 +36,12 @@ SOURCES = {
     "322130": "https://cdn.freesound.org/previews/322/322130_2884593-hq.mp3",  # Toyota Camry horn
     "431816": "https://cdn.freesound.org/previews/431/431816_5340249-hq.mp3",  # indicator relay
     "818301": "https://cdn.freesound.org/previews/818/818301_13610145-hq.mp3",  # electric windows
-    "181460": "https://cdn.freesound.org/previews/181/181460_3366310-hq.mp3",  # six-cylinder revs (S600 engine)
-    "112075": "https://cdn.freesound.org/previews/112/112075_682033-hq.mp3",  # V12 start and idle (S600 start)
+    "181460": "https://cdn.freesound.org/previews/181/181460_3366310-hq.mp3",  # six-cylinder revs (Mercedes engine)
+    "112075": "https://cdn.freesound.org/previews/112/112075_682033-hq.mp3",  # start and idle (Mercedes start)
+    "721010": "https://cdn.freesound.org/previews/721/721010_12024110-hq.mp3",  # bus diesel drive (Rosa engine)
+    "868287": "https://cdn.freesound.org/previews/868/868287_10594370-hq.mp3",  # minibus start
+    "379389": "https://cdn.freesound.org/previews/379/379389_7024255-hq.mp3",  # bus engine shutdown, inside
+    "197166": "https://cdn.freesound.org/previews/197/197166_389864-hq.mp3",  # truck reverse beeper
 }
 
 
@@ -206,10 +210,10 @@ def flatten_at(x, ts, fs, centre, target, seconds):
     return np.interp(pos * RATE, np.arange(len(x)), x)
 
 
-def s600_pack(src):
-    """Mercedes S600: a smooth six's revs (the firing line is rpm / 20 Hz) for the engine loops,
+def mercedes_pack(src):
+    """Mercedes (E320, E 400): a smooth six's revs (the firing line is rpm / 20 Hz) for the engine loops,
     and a real V12 catching for the start."""
-    folder = os.path.join(AUDIO, "s600")
+    folder = os.path.join(AUDIO, "mercedes")
     os.makedirs(folder, exist_ok=True)
     revs = load(os.path.join(src, "181460.mp3"))
     ts, fs = track_peak(revs, ((24.0, 165.0, 8.7, 29.5), (51.0, 165.0, 41.0, 56.0)))
@@ -241,6 +245,66 @@ def s600_pack(src):
     start = np.concatenate([crank, np.zeros(len(catch) - overlap)])
     start[len(crank) - overlap:] += catch
     save("engine_start", start, peak=0.9, folder=folder)
+
+
+def track_harmonics(x, t_from, t_to, f, hop=0.02, harmonics=12):
+    """Follows a fundamental from (t_from, f) to t_to by its whole ladder of harmonics."""
+    out = []
+    step = hop if t_to > t_from else -hop
+    t = t_from
+    while (t <= t_to) if step > 0 else (t >= t_to):
+        n = int(0.3 * RATE)
+        i = int(t * RATE) - n // 2
+        seg = x[max(i, 0):max(i, 0) + n]
+        spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), 1 << 18))
+        freqs = np.fft.rfftfreq(1 << 18, 1 / RATE)
+        cand = np.linspace(f * 0.97, f * 1.03, 61)
+        f = cand[int(np.argmax([sum(np.interp(k * h, freqs, spec) / h ** 0.4 for h in range(1, harmonics + 1)) for k in cand]))]
+        out.append((t, f))
+        t += step
+    out.sort()
+    return np.array([o[0] for o in out]), np.array([o[1] for o in out])
+
+
+def rosa_pack(src):
+    """Mitsubishi Fuso Rosa (4.9 l turbo-diesel, idle 650 rpm): loops from a bus diesel's drive
+    (an on-load sweep from idle to 3.2x and a coast-down), a minibus start, a shutdown heard
+    from inside and a truck reverse beeper."""
+    folder = os.path.join(AUDIO, "rosa")
+    os.makedirs(folder, exist_ok=True)
+    idle_rpm = 650.0
+    drive = load(os.path.join(src, "721010.mp3"))
+    f0 = 16.58  # the recording's idle fundamental (Hz)
+    up_t, up_f = track_harmonics(drive, 16.0, 20.4, f0)
+    down_t, down_f = track_harmonics(drive, 8.5, 0.2, f0)
+
+    def loop_at(ts, fs, rpm, window):
+        target = f0 * rpm / idle_rpm
+        a, b = window
+        sel = (ts >= a) & (ts <= b)
+        centre = ts[sel][np.argmin(np.abs(fs[sel] - target))]
+        cycles = int(round(0.6 * target))
+        length = int(round(cycles * RATE / target))
+        overlap = int(round(max(4, cycles // 4) * RATE / target))
+        raw = flatten_at(drive, ts, fs, centre, target, (length + overlap) / RATE + 0.01)
+        return highpass(loop_crossfade(raw, length, overlap), 25)
+
+    for rpm in (800, 1000, 1300, 1650, 2000):
+        on = loop_at(up_t, up_f, rpm, (16.0, 20.4))
+        save_raw(f"engine_on_{rpm}", rms_level(on), folder)
+        if rpm <= 1400:
+            window = (4.2, 8.5) if rpm < 1150 else (0.2, 3.2)
+            save_raw(f"engine_off_{rpm}", rms_level(loop_at(down_t, down_f, rpm, window)), folder)
+        else:
+            save_raw(f"engine_off_{rpm}", rms_level(lowpass(on, 700 + rpm * 0.2)), folder)
+    idle = drive[int(9.0 * RATE):int(15.5 * RATE)]
+    length = best_loop_length(idle, int(3.0 * RATE), int(3.5 * RATE), int(0.3 * RATE))
+    save_raw("engine_idle_650", rms_level(highpass(loop_crossfade(idle, length, int(0.3 * RATE)), 25)), folder)
+
+    save("engine_start", fade(highpass(load(os.path.join(src, "868287.mp3"), 0.0, 4.5), 25), 0.01, 0.8), peak=0.9, folder=folder)
+    save("engine_stop", fade(highpass(load(os.path.join(src, "379389.mp3"), 0.45, 2.0), 25), 0.01, 0.6), peak=0.8, folder=folder)
+    beeper = load(os.path.join(src, "197166.mp3"), 0.0, 1.0)
+    save("reverse_beeper", loop_crossfade(beeper, int(0.6415 * RATE), int(0.01 * RATE)), peak=0.7, folder=folder)
 
 
 def engine_loops(src):
@@ -315,5 +379,7 @@ if __name__ == "__main__":
     effects(src)
     print("body:")
     body(src)
-    print("s600:")
-    s600_pack(src)
+    print("mercedes:")
+    mercedes_pack(src)
+    print("rosa:")
+    rosa_pack(src)

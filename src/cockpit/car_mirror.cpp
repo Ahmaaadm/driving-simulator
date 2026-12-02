@@ -10,11 +10,16 @@
 using namespace godot;
 
 namespace {
-constexpr int LOW_WIDTH = 256; // px
-constexpr int HIGH_WIDTH = 512;
+constexpr int LOW_WIDTH = 320; // px
+constexpr int HIGH_WIDTH = 640;
+constexpr double PASSENGER_CONVEX = 1.4; // a convex door mirror's view, x a flat one's
+constexpr double REVERSE_DIP = Math::deg_to_rad(9.0); // the passenger mirror's tilt in reverse
+constexpr double REFLECTANCE = 0.85;
+constexpr double HOUSING_CLEARANCE = 0.12; // m past the glass before the reflection starts
+constexpr int MIRROR_SURFACE_LAYER = 19; // mirror cameras don't see mirror surfaces
 constexpr double SURFACE_LIFT = 0.002; // m in front of the glass
 constexpr double MIN_DOOR_MIRROR_OFFSET = 0.5; // m from the centre line: further out = door mirror
-constexpr double DOOR_MIRROR_OUTWARD = 0.15; // door mirrors look this far outward per metre back
+constexpr double DOOR_MIRROR_OUTWARD = 0.05; // door mirrors look this far outward per metre back (the flank just in view)
 } // namespace
 
 MeshInstance3D *CarMirror::_glass() const {
@@ -51,12 +56,18 @@ void CarMirror::_setup() {
 		// The glass normal that reflects the eye line into the wanted direction bisects the two.
 		aim_normal = (wanted - incoming).normalized();
 	}
+	door_mirror = Math::abs(centre.x) > MIN_DOOR_MIRROR_OFFSET;
+	// The passenger's side is the one away from the driver (left- or right-hand drive).
+	const double driver_x = head ? head->get_position().x : 0.4;
+	passenger_side = door_mirror && Math::sign(centre.x) != Math::sign(driver_x);
+	convex_now = convex > 0.0 ? convex : (passenger_side ? PASSENGER_CONVEX : 1.0);
 
 	// The mirror surface: a copy of the glass itself (so it fits the housing exactly) with
 	// texture coordinates projected onto the glass plane, just in front of the original.
 	surface = memnew(MeshInstance3D);
 	surface->set_mesh(_build_surface(car_inverse * glass->get_global_transform()));
 	surface->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+	surface->set_layer_mask(1u << (MIRROR_SURFACE_LAYER - 1));
 	add_child(surface);
 	surface->set_transform((car_inverse * get_global_transform()).affine_inverse() * (car_inverse * glass->get_global_transform()));
 
@@ -67,12 +78,15 @@ void CarMirror::_setup() {
 	camera = memnew(Camera3D);
 	camera->set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
 	camera->set_near(0.05);
+	camera->set_projection(Camera3D::PROJECTION_FRUSTUM);
+	camera->set_cull_mask_value(MIRROR_SURFACE_LAYER, false);
 	viewport->add_child(camera);
 	camera->set_current(true);
 
 	mirror_material.instantiate();
 	mirror_material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
 	mirror_material->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, viewport->get_texture());
+	mirror_material->set_albedo(Color(REFLECTANCE, REFLECTANCE, REFLECTANCE));
 	// A mirror shows the scene left-right reversed.
 	mirror_material->set_uv1_scale(Vector3(-1, 1, 1));
 	mirror_material->set_uv1_offset(Vector3(1, 0, 0));
@@ -188,21 +202,65 @@ void CarMirror::_process(double p_delta) {
 		return;
 	}
 
-	// Look where the driver's line of sight bounces off the glass.
-	Vector3 direction = world_normal;
-	if (in_cockpit) {
-		direction = (world_centre - eye->get_global_position()).normalized().bounce(world_normal);
+	// The passenger mirror dips toward the kerb while reversing (cars with the feature).
+	const bool dip_now = passenger_side && car && car->get_mirror_reverse_dip() && car->is_in_reverse();
+	dip = Math::move_toward(dip, dip_now ? REVERSE_DIP : 0.0, p_delta * REVERSE_DIP / 1.2); // its motor takes ~1 s
+	Vector3 aim = aim_normal;
+	if (adjust != Vector2()) {
+		// The driver's adjustment: turned about the car's up (left / right) and the glass's
+		// horizontal (up / down). The glass turns half the angle the view does.
+		const Vector3 hinge = Vector3(0, 1, 0).cross(aim).normalized();
+		aim = aim.rotated(Vector3(0, 1, 0), adjust.x * 0.5).rotated(hinge, adjust.y * 0.5).normalized();
 	}
-	const Vector3 from = world_centre + world_normal * 0.01;
-	camera->look_at_from_position(from, from + direction, car_transform.basis.get_column(1));
-	camera->set_fov(fov);
-	camera->set_far(draw_distance);
+	if (dip > 0.0) {
+		// Tilt the glass about its horizontal axis, whichever way makes the view look lower.
+		const Vector3 hinge = Vector3(0, 1, 0).cross(aim_normal).normalized();
+		const Vector3 incoming = (centre - car_transform.affine_inverse().xform(_head_position(car_transform))).normalized();
+		const Vector3 a1 = aim.rotated(hinge, dip), a2 = aim.rotated(hinge, -dip);
+		aim = incoming.bounce(a1).y < incoming.bounce(a2).y ? a1 : a2;
+	}
+	const Vector3 n = car_transform.basis.xform(aim).normalized();
+
+	// A true reflection: the eye mirrored through the glass plane looks back through the glass,
+	// whose outline is the frustum's window (the near plane lies on the glass).
+	const Vector3 eye_position = in_cockpit ? eye->get_global_position() : _head_position(car_transform);
+	const double d = (eye_position - world_centre).dot(n);
+	if (d < 0.02) {
+		viewport->set_update_mode(SubViewport::UPDATE_DISABLED); // behind the glass: nothing to see
+		return;
+	}
+	const Vector3 reflected = eye_position - n * (2.0 * d);
+	const Vector3 forward = n; // the reflected eye looks toward the driver's side, through the glass
+	Vector3 glass_up = car_transform.basis.xform(up).normalized();
+	glass_up = (glass_up - forward * glass_up.dot(forward)).normalized();
+	const Vector3 z_axis = -forward;
+	const Vector3 x_axis = glass_up.cross(z_axis).normalized();
+	const Vector3 y_axis = z_axis.cross(x_axis);
+	const Basis basis(x_axis, y_axis, z_axis);
+	camera->set_global_transform(Transform3D(basis, reflected));
+	const Vector3 local = basis.transposed().xform(world_centre - reflected); // the glass centre seen from there
+	// The near plane a little past the glass: the housing's lip and the glass itself never show.
+	const double glass_depth = Math::max(double(-local.z), 0.02);
+	const double near = glass_depth + HOUSING_CLEARANCE;
+	const double k = near / glass_depth; // the window, scaled out to the near plane
+	camera->set_frustum(size.y * convex_now * k, Vector2(local.x, local.y) * k, near, draw_distance);
 
 	if (quality == QUALITY_HIGH) {
 		viewport->set_update_mode(SubViewport::UPDATE_ALWAYS);
 	} else if (frame++ % 2 == 0) {
 		viewport->set_update_mode(SubViewport::UPDATE_ONCE);
 	}
+}
+
+void CarMirror::set_adjust(const Vector2 &p_value) {
+	const double limit = Math::deg_to_rad(15.0);
+	adjust = Vector2(Math::clamp(double(p_value.x), -limit, limit), Math::clamp(double(p_value.y), -limit, limit));
+}
+
+Vector3 CarMirror::_head_position(const Transform3D &p_car) const {
+	const Node3D *head = car ? Object::cast_to<Node3D>(car->get_node_or_null("DriverHead")) : nullptr;
+	// Without a head marker: a driver's eye 0.6 m behind the glass, in line with it.
+	return head ? p_car.xform(head->get_position()) : p_car.xform(centre + aim_normal * 0.6);
 }
 
 Ref<Texture2D> CarMirror::get_texture() const {
@@ -236,11 +294,16 @@ void CarMirror::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_quality"), &CarMirror::get_quality);
 	ClassDB::bind_method(D_METHOD("set_fov", "fov"), &CarMirror::set_fov);
 	ClassDB::bind_method(D_METHOD("get_fov"), &CarMirror::get_fov);
+	ClassDB::bind_method(D_METHOD("set_convex", "factor"), &CarMirror::set_convex);
+	ClassDB::bind_method(D_METHOD("set_adjust", "radians"), &CarMirror::set_adjust);
+	ClassDB::bind_method(D_METHOD("get_adjust"), &CarMirror::get_adjust);
+	ClassDB::bind_method(D_METHOD("get_convex"), &CarMirror::get_convex);
 	ClassDB::bind_method(D_METHOD("set_draw_distance", "distance"), &CarMirror::set_draw_distance);
 	ClassDB::bind_method(D_METHOD("get_draw_distance"), &CarMirror::get_draw_distance);
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "quality", PROPERTY_HINT_ENUM, "Off,Low,High"), "set_quality", "get_quality");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fov", PROPERTY_HINT_RANGE, String::utf8("5,60,0.5,suffix:°")), "set_fov", "get_fov");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "convex", PROPERTY_HINT_RANGE, "-1,3,0.05"), "set_convex", "get_convex");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "draw_distance", PROPERTY_HINT_RANGE, "10,2000,10,suffix:m"), "set_draw_distance", "get_draw_distance");
 
 	BIND_ENUM_CONSTANT(QUALITY_OFF);

@@ -1,0 +1,11 @@
+Model Information:
+* title:	Mitsubishi_fuso_rosa
+* source:	https://sketchfab.com/3d-models/mitsubishi-fuso-rosa-ad25f3eee0dd4049a1a949d3f356980d
+* author:	Jean-llace cars™ (https://sketchfab.com/JeanWallace10)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Mitsubishi_fuso_rosa" (https://sketchfab.com/3d-models/mitsubishi-fuso-rosa-ad25f3eee0dd4049a1a949d3f356980d) by Jean-llace cars™ (https://sketchfab.com/JeanWallace10) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

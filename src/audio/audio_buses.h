@@ -14,5 +14,7 @@ double get_volume(const godot::String &p_bus);
 void apply_saved_volumes();
 // Low-pass cutoff (Hz) on the Engine and Effects buses; 20 kHz = open.
 void set_muffle(double p_cutoff_hz);
+// The car radio heard from outside the car: through the body, muffled.
+void set_radio_muffle(double p_cutoff_hz);
 
 } // namespace audio_buses

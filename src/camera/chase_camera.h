@@ -46,6 +46,7 @@ private:
 	double recenter_speed = 2.5;
 
 	double follow_yaw = 0.0; // smoothed car heading, radians
+	double reverse_yaw = 0.0; // swung round to the front while reversing
 	double orbit_yaw = 0.0; // mouse offset around the car, radians
 	double orbit_pitch = 0.0; // mouse offset up/down, radians
 	double idle_time = 0.0;

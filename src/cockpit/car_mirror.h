@@ -14,14 +14,19 @@ class CarController;
 // Cockpit component: put it under a car model's mirror glass mesh. It measures the glass
 // (which way it faces, from the mesh normals that point backward, and its size in that plane)
 // and lays a copy of the glass just in front of it with texture coordinates projected onto that
-// plane, so the image fits the housing exactly whatever the model's orientation or UVs. The
-// image comes from a camera in a SubViewport looking along the driver's eye line reflected off
-// the glass (aimed from DriverHead like an adjusted mirror), so moving your head changes what
-// you see, like a real mirror.
-// Quality (cycled by the mirror_quality action, F4, and saved): Off / Low = 256 px wide,
-// redrawn every 2nd frame / High = 512 px every frame. Mirrors only render while the active
+// plane, so the image fits the housing exactly whatever the model's orientation or UVs.
+// The image is a true reflection: a camera at the driver's eye mirrored through the glass plane,
+// with an off-axis frustum through the glass's own outline (near plane on the glass). So what
+// you see depends on where your head is, how far the glass is and how big it is, as in a real
+// mirror: lean toward a door mirror and you see more. The glass is aimed (like a driver adjusting
+// it from DriverHead) straight back for the rear-view mirror, back and a little outward for door
+// mirrors. The passenger's door mirror is convex (a wider view, things look smaller and further
+// away, `convex`); on cars with the feature (CarController.mirror_reverse_dip) it dips toward
+// the kerb in reverse. Glass reflects ~85 % of the light.
+// Quality (cycled by the mirror_quality action, F4, and saved): Off / Low = 320 px wide,
+// redrawn every 2nd frame / High = 640 px every frame. Mirrors only render while the active
 // camera is in the cockpit (within `eye_range`), unless `always_render` is set (the on-screen
-// mirror does that).
+// mirror does that; it reflects the DriverHead marker's eye).
 class CarMirror : public godot::Node3D {
 	GDCLASS(CarMirror, godot::Node3D)
 
@@ -42,8 +47,21 @@ public:
 
 	void set_quality(Quality p_value);
 	Quality get_quality() const { return quality; }
+	// Old fixed field of view: no longer used (the view comes from the eye and the glass); kept
+	// so the car scenes that set it still load.
 	void set_fov(double p_value) { fov = p_value; }
 	double get_fov() const { return fov; }
+	// How much wider a convex glass shows than a flat one of its size; < 0 = automatic (the
+	// passenger's door mirror 1.4, others flat).
+	void set_convex(double p_value) { convex = p_value; }
+	double get_convex() const { return convex; }
+	// The driver's adjustment (radians: x = left / right, y = up / down) on top of the default
+	// aim; MirrorAdjuster sets it (F9). Limited to +-15 degrees, like the glass's motor.
+	void set_adjust(const godot::Vector2 &p_value);
+	godot::Vector2 get_adjust() const { return adjust; }
+	bool is_door_mirror() const { return door_mirror; }
+	bool is_passenger_side() const { return passenger_side; }
+	bool is_ready_to_adjust() const { return viewport != nullptr; }
 	void set_draw_distance(double p_value) { draw_distance = p_value; }
 	double get_draw_distance() const { return draw_distance; }
 
@@ -56,9 +74,16 @@ private:
 	bool _measure_glass(const godot::Transform3D &p_glass_to_car);
 	godot::Ref<godot::ArrayMesh> _build_surface(const godot::Transform3D &p_glass_to_car) const;
 	void _apply_quality();
+	godot::Vector3 _head_position(const godot::Transform3D &p_car) const;
 
 	Quality quality = QUALITY_LOW;
-	double fov = 15.0; // vertical degrees
+	double fov = 15.0; // vertical degrees (unused)
+	double convex = -1.0;
+	double convex_now = 1.0;
+	bool passenger_side = false;
+	bool door_mirror = false;
+	double dip = 0.0; // rad the glass has tilted down for reversing
+	godot::Vector2 adjust;
 	double draw_distance = 400.0; // m
 	double eye_range = 3.0; // m
 	bool always_render = false;

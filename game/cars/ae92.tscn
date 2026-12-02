@@ -18,6 +18,7 @@ angular_damp_mode = 1
 angular_damp = 0.05
 idle_rpm = 850.0
 redline_rpm = 7600.0
+engine_shake = 0.2
 torque_curve = PackedVector2Array(1000, 95, 2500, 118, 4000, 132, 5200, 142, 6600, 128, 7600, 108)
 gear_ratios = PackedFloat64Array(3.166, 1.904, 1.392, 1.031, 0.815)
 reverse_ratio = 3.25
@@ -33,6 +34,14 @@ anti_roll_rear = 6500.0
 drag_coefficient = 0.33
 frontal_area = 1.9
 rear_grip = 1.2
+engine_inertia = 0.12
+converter_stall_rpm = 2600.0
+radiator = 300.0
+tank_size = 50.0
+tyre_pressure = 2.0
+seats = 5
+cargo_capacity = 60.0
+oil_capacity = 3.7
 
 [node name="Model" parent="." instance=ExtResource("1_model")]
 
@@ -77,6 +86,10 @@ parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/50e1f5614fba4dd49c3a
 pivot = Vector3(0.035, 0.375, 0.575)
 travel = -14.0
 cut_box = AABB(0.02, 0.37, 0.575, 0.03, 0.12, 0.19)
+
+[node name="CarRadio" type="CarRadio" parent="."]
+position = Vector3(-0.0053, 0.5650, 0.9810)
+rotation = Vector3(0.0010, 0.0721, 0)
 
 [node name="CarAudio" type="CarAudio" parent="."]
 engine_position = Vector3(0, 0.55, 1.45)

@@ -3,7 +3,7 @@
 
     python3 tools/regrade_texture.py <in.png> <out.png> [gamma]
 
-Used on the S600's interior, which the model ships almost black (median pixel 0.04).
+For interiors a model ships far too dark (e.g. a median pixel of 0.04).
 Needs ffmpeg and numpy.
 """
 import subprocess

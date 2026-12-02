@@ -34,6 +34,8 @@ public:
 	godot::NodePath get_fpv_camera() const { return fpv_camera; }
 	void set_virtual_mirror(const godot::NodePath &p_value) { virtual_mirror = p_value; }
 	godot::NodePath get_virtual_mirror() const { return virtual_mirror; }
+	void set_spawn_node(const godot::NodePath &p_value) { spawn_node = p_value; }
+	godot::NodePath get_spawn_node() const { return spawn_node; }
 	void set_spawn(const godot::Transform3D &p_value) { spawn = p_value; }
 	godot::Transform3D get_spawn() const { return spawn; }
 
@@ -50,6 +52,7 @@ private:
 	godot::NodePath fpv_camera;
 	godot::NodePath virtual_mirror;
 	godot::Transform3D spawn;
+	godot::NodePath spawn_node; // e.g. a Road: cars start on it
 	int selected = -1;
 	NodeRef<CarController> car_ref;
 };

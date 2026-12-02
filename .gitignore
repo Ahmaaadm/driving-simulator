@@ -1,19 +1,54 @@
-# Godot
+# Only source code and game assets go in git. Everything below is generated,
+# local, or too big for the repo.
+
+# Godot: import cache, editor state, export secrets
 .godot/
 *.translation
+export_credentials.cfg
+.import/
+*.tmp
 
-# Build output
+# Compiled C++ (rebuilt with scons) and its build files
 game/bin/*
 *.o
 *.os
 *.obj
+*.so
+*.dll
+*.dylib
+*.lib
+*.a
+*.exp
+*.pdb
 .sconsign*.dblite
 compile_commands.json
 
-# Local tools
+# Exported game builds and packages (share them through Releases, not git)
+builds/
+*.pck
+*.x86_64
+*.exe
+*.zip
+*.tar.gz
+*.7z
+
+# Local tools and editors
 .venv/
 .vscode/
+.idea/
 .cache/
+*.swp
+*~
+.DS_Store
+Thumbs.db
 
 # Python
 __pycache__/
+*.pyc
+
+# Logs, crash dumps, Blender backups
+*.log
+/core
+core.[0-9]*
+*.blend1
+*.blend2

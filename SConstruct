@@ -8,6 +8,8 @@
 env = SConscript("godot-cpp/SConstruct", {"api_version": "4.7"})
 
 env.Append(CPPPATH=["src/"])
+# Extra compiler flags for one-off builds, e.g. scons extra_ccflags="-Wall -Wextra"
+env.Append(CCFLAGS=ARGUMENTS.get("extra_ccflags", "").split())
 sources = Glob("src/*.cpp") + Glob("src/*/*.cpp")
 
 library = env.SharedLibrary(

@@ -11,6 +11,7 @@ using namespace godot;
 
 namespace {
 constexpr double BULB_CHECK_SECONDS = 1.5;
+constexpr double SEATBELT_SECONDS = 6.0; // the 1970s-80s buckle-up reminder
 constexpr double BLINK_HZ = 4.0;
 const Color DARK(0.12, 0.12, 0.12);
 const Color DARK_LABEL(0.04, 0.04, 0.045); // an unlit lamp's print is barely visible
@@ -18,8 +19,20 @@ const Color DARK_LABEL(0.04, 0.04, 0.045); // an unlit lamp's print is barely vi
 
 void WarningLight::_ready() {
 	car = CarController::find_from(this);
-	target = get_parent();
 	ERR_FAIL_NULL_MSG(car, "WarningLight must be inside a CarController.");
+	// Under a PartCutter the lamp is the piece it cuts, which exists only once it is ready.
+	if (!Object::cast_to<GeometryInstance3D>(get_parent()) && !Object::cast_to<Label3D>(get_parent())) {
+		call_deferred("_setup");
+		return;
+	}
+	_setup();
+}
+
+void WarningLight::_setup() {
+	target = get_parent();
+	if (!Object::cast_to<GeometryInstance3D>(target) && !Object::cast_to<Label3D>(target) && target) {
+		target = target->get_node_or_null("Piece");
+	}
 
 	// A model's own lamp with its symbol printed in a texture (e.g. indicator arrows): keep the
 	// texture and make the symbol glow. Plain meshes get a flat glowing colour instead.
@@ -88,10 +101,16 @@ bool WarningLight::_is_lit() const {
 			enabled = car->get_esc_enabled();
 			active = car->is_esc_active();
 			break;
+		case KIND_SEATBELT:
+			return car->get_ignition_time() < SEATBELT_SECONDS;
 		case KIND_CHARGE:
+			return !car->is_engine_running(); // no alternator charge
 		case KIND_OIL:
+			// No pressure with the engine stopped; thin hot oil (or worn bearings) can let it
+			// flicker at idle.
+			return !car->is_engine_running() || car->get_oil_pressure() < 0.85;
 		case KIND_CHECK_ENGINE:
-			return !car->is_engine_running(); // no alternator charge / oil pressure yet
+			return !car->is_engine_running() || car->get_engine_damage() > 0.15 || car->is_misfiring() || car->get_coolant_temp() > 118.0;
 		default:
 			break;
 	}
@@ -121,7 +140,7 @@ void WarningLight::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_color", "color"), &WarningLight::set_color);
 	ClassDB::bind_method(D_METHOD("get_color"), &WarningLight::get_color);
 
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Handbrake,ABS,Traction control,Stability control,Indicator left,Indicator right,Headlights,High beam,Charge (battery),Oil pressure,Check engine"), "set_kind", "get_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Handbrake,ABS,Traction control,Stability control,Indicator left,Indicator right,Headlights,High beam,Charge (battery),Oil pressure,Check engine,Seat belt"), "set_kind", "get_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "color"), "set_color", "get_color");
 
 	BIND_ENUM_CONSTANT(KIND_HANDBRAKE);
@@ -135,4 +154,6 @@ void WarningLight::_bind_methods() {
 	BIND_ENUM_CONSTANT(KIND_CHARGE);
 	BIND_ENUM_CONSTANT(KIND_OIL);
 	BIND_ENUM_CONSTANT(KIND_CHECK_ENGINE);
+	BIND_ENUM_CONSTANT(KIND_SEATBELT);
+	ClassDB::bind_method(D_METHOD("_setup"), &WarningLight::_setup);
 }

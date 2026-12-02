@@ -25,6 +25,7 @@ public:
 		KIND_CHARGE,
 		KIND_OIL,
 		KIND_CHECK_ENGINE,
+		KIND_SEATBELT, // the first SEATBELT_SECONDS after the ignition comes on
 	};
 
 	void _ready() override;
@@ -41,6 +42,7 @@ protected:
 private:
 	bool _is_lit() const;
 	void _show(bool p_lit);
+	void _setup();
 
 	Kind kind = KIND_HANDBRAKE;
 	godot::Color color = godot::Color(1.0, 0.65, 0.0);

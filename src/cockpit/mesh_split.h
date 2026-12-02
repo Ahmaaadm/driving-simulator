@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <vector>
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh.hpp>
@@ -12,3 +13,12 @@
 void split_mesh(const godot::Ref<godot::Mesh> &p_mesh, const godot::Transform3D &p_to_car,
 		const std::function<bool(const godot::Vector3 &)> &p_selected,
 		godot::Ref<godot::ArrayMesh> &r_selected, godot::Ref<godot::ArrayMesh> &r_rest);
+
+// Same, but p_selected gets (surface, triangle index, triangle centre in car space).
+void split_mesh_triangles(const godot::Ref<godot::Mesh> &p_mesh, const godot::Transform3D &p_to_car,
+		const std::function<bool(int, int, const godot::Vector3 &)> &p_selected,
+		godot::Ref<godot::ArrayMesh> &r_selected, godot::Ref<godot::ArrayMesh> &r_rest);
+
+// For each triangle of a surface, the car-space bounds of the connected part it belongs to
+// (triangles sharing vertex positions, welded at 1 mm): lets a cut take whole parts only.
+std::vector<godot::AABB> part_bounds(const godot::Ref<godot::Mesh> &p_mesh, int p_surface, const godot::Transform3D &p_to_car);

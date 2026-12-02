@@ -23,8 +23,30 @@ void PartCutter::_ready() {
 		}
 		Ref<ArrayMesh> piece_mesh;
 		Ref<ArrayMesh> rest_mesh;
-		split_mesh(mesh->get_mesh(), car_inverse * mesh->get_global_transform(),
-				[box](const Vector3 &p_centre) { return box.has_point(p_centre); }, piece_mesh, rest_mesh);
+		const Transform3D to_car = car_inverse * mesh->get_global_transform();
+		if (whole_parts) {
+			std::vector<std::vector<AABB>> bounds;
+			for (int s = 0; s < mesh->get_mesh()->get_surface_count(); s++) {
+				bounds.push_back(part_bounds(mesh->get_mesh(), s, to_car));
+			}
+			const AABB inside = box.grow(0.002);
+			split_mesh_triangles(mesh->get_mesh(), to_car, [&bounds, inside](int p_surface, int p_triangle, const Vector3 &) {
+				return inside.encloses(bounds[p_surface][p_triangle]);
+			}, piece_mesh, rest_mesh);
+		} else {
+			// A tilted box: test each triangle in the box's own frame (turned about its centre).
+			const Vector3 centre = box.get_center();
+			const Basis untilt = Basis::from_euler(cut_tilt * (Math::PI / 180.0)).inverse();
+			// With cut_radius: a cylinder along the box's (tilted) Z instead of the box's X / Y.
+			const double radius = cut_radius;
+			split_mesh(mesh->get_mesh(), to_car, [box, centre, untilt, radius](const Vector3 &p_centre) {
+				const Vector3 local = untilt.xform(p_centre - centre);
+				if (radius > 0.0) {
+					return Math::abs(local.z) <= box.size.z * 0.5 && Vector2(local.x, local.y).length() <= radius;
+				}
+				return box.has_point(centre + local);
+			}, piece_mesh, rest_mesh);
+		}
 		if (piece_mesh.is_null() || piece_mesh->get_surface_count() == 0) {
 			continue;
 		}
@@ -37,6 +59,9 @@ void PartCutter::_ready() {
 		// Keep any material overrides the model mesh had.
 		for (int s = 0; s < mesh->get_surface_override_material_count() && s < piece_mesh->get_surface_count(); s++) {
 			piece->set_surface_override_material(s, mesh->get_surface_override_material(s));
+		}
+		if (i < piece_materials.size() && Object::cast_to<Material>(piece_materials[i])) {
+			piece->set_material_override(piece_materials[i]);
 		}
 		piece->set_physics_interpolation_mode(PHYSICS_INTERPOLATION_MODE_OFF);
 		add_child(piece);
@@ -54,7 +79,19 @@ void PartCutter::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_cut_box", "box"), &PartCutter::set_cut_box);
 	ClassDB::bind_method(D_METHOD("get_cut_box"), &PartCutter::get_cut_box);
 	ClassDB::bind_method(D_METHOD("get_cut_triangles"), &PartCutter::get_cut_triangles);
+	ClassDB::bind_method(D_METHOD("set_cut_tilt", "degrees"), &PartCutter::set_cut_tilt);
+	ClassDB::bind_method(D_METHOD("get_cut_tilt"), &PartCutter::get_cut_tilt);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "cut_tilt", PROPERTY_HINT_NONE, "suffix:°"), "set_cut_tilt", "get_cut_tilt");
+	ClassDB::bind_method(D_METHOD("set_cut_radius", "metres"), &PartCutter::set_cut_radius);
+	ClassDB::bind_method(D_METHOD("get_cut_radius"), &PartCutter::get_cut_radius);
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "cut_radius", PROPERTY_HINT_RANGE, "0,1,0.005,suffix:m"), "set_cut_radius", "get_cut_radius");
+	ClassDB::bind_method(D_METHOD("set_whole_parts", "on"), &PartCutter::set_whole_parts);
+	ClassDB::bind_method(D_METHOD("get_whole_parts"), &PartCutter::get_whole_parts);
+	ClassDB::bind_method(D_METHOD("set_piece_materials", "materials"), &PartCutter::set_piece_materials);
+	ClassDB::bind_method(D_METHOD("get_piece_materials"), &PartCutter::get_piece_materials);
 
 	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "parts", PROPERTY_HINT_ARRAY_TYPE, "NodePath"), "set_parts", "get_parts");
 	ADD_PROPERTY(PropertyInfo(Variant::AABB, "cut_box", PROPERTY_HINT_NONE, "suffix:m"), "set_cut_box", "get_cut_box");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "whole_parts"), "set_whole_parts", "get_whole_parts");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "piece_materials", PROPERTY_HINT_ARRAY_TYPE, "Material"), "set_piece_materials", "get_piece_materials");
 }

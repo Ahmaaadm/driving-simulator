@@ -1,0 +1,11 @@
+Model Information:
+* title:	Car Radio
+* source:	https://sketchfab.com/3d-models/car-radio-174423542ed8409aaac4ebefcaa8d0ae
+* author:	Nohal (https://sketchfab.com/nohal)
+
+Model License:
+* license type:	CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)
+* requirements:	Author must be credited. Modified versions must have the same license. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Car Radio" (https://sketchfab.com/3d-models/car-radio-174423542ed8409aaac4ebefcaa8d0ae) by Nohal (https://sketchfab.com/nohal) licensed under CC-BY-SA-4.0 (http://creativecommons.org/licenses/by-sa/4.0/)

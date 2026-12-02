@@ -1,0 +1,628 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/w210/scene.gltf" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(1.8, 0.66, 4.72)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cabin"]
+size = Vector3(1.44, 0.42, 2.45)
+
+[sub_resource type="QuadMesh" id="QuadMesh_cluster"]
+size = Vector2(0.262, 0.088)
+
+[sub_resource type="StandardMaterial3D" id="Material_cluster"]
+albedo_color = Color(0.012, 0.012, 0.015, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_needle"]
+size = Vector3(0.0022, 0.04, 0.0012)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hub"]
+top_radius = 0.0045
+bottom_radius = 0.0045
+height = 0.003
+
+[sub_resource type="StandardMaterial3D" id="Material_needle"]
+albedo_color = Color(1, 0.45, 0.1, 1)
+emission_enabled = true
+emission = Color(1, 0.4, 0.08, 1)
+emission_energy_multiplier = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Material_hub"]
+albedo_color = Color(0.05, 0.05, 0.05, 1)
+roughness = 0.4
+
+[node name="E320" type="CarController"]
+mass = 1690.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.52, 0.12)
+continuous_cd = true
+linear_damp_mode = 1
+angular_damp_mode = 1
+angular_damp = 0.05
+idle_rpm = 650.0
+warmup_rpm = 1300.0
+redline_rpm = 6000.0
+engine_inertia = 0.18
+torque_curve = PackedVector2Array(1000, 245, 2000, 285, 3000, 315, 4600, 315, 5200, 300, 5700, 277, 6000, 255)
+gear_ratios = PackedFloat64Array(3.932, 2.408, 1.486, 1.0, 0.833)
+reverse_ratio = 3.1
+final_drive = 3.07
+max_brake_force = 17500.0
+handbrake_force = 7500.0
+max_steer_angle = 37.0
+spring_rate = 38000.0
+damper_bump = 3000.0
+damper_rebound = 4100.0
+anti_roll_front = 17000.0
+anti_roll_rear = 9000.0
+drag_coefficient = 0.29
+frontal_area = 2.2
+rear_grip = 1.08
+wheel_inertia = 1.1
+brake_mass = 7.0
+converter_stall_rpm = 2300.0
+front_drive_share = 0.35
+mirror_reverse_dip = true
+parking_sensors = true
+radiator = 600.0
+engine_heat_capacity = 60000.0
+tank_size = 80.0
+tyre_pressure = 2.3
+seats = 5
+cargo_capacity = 100.0
+oil_capacity = 8.0
+automatic_only = true
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 0, 0, 0)
+
+[node name="BodyCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.56, -0.12)
+shape = SubResource("BoxShape3D_body")
+
+[node name="CabinCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.1, -0.4)
+shape = SubResource("BoxShape3D_cabin")
+
+[node name="WheelFLCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.755, 0.3265, 1.433)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/15_tire_map_c/15_tire_map_c_tire1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Hub_L_0000_001_SM_Hub_L_0000_001_MAT_Tire_Hub/m_SM_Hub_L_0000_001_SM_Hub_L_0000_001_MAT_Tire_Hub_m_MAT_Tire_Hub1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Disk_L_0000_001_SM_Disk_L_0000_001_MAT_Tire_Disk/m_SM_Disk_L_0000_001_SM_Disk_L_0000_001_MAT_Tire_Disk_m_MAT_Tire_Disk1_0")])
+cut_box = AABB(0.550, -0.050, 1.054, 0.400, 0.750, 0.760)
+
+[node name="WheelFRCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.755, 0.3265, 1.433)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/15_tire_map_c/15_tire_map_c_tire1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Hub_R_0000_001_SM_Hub_R_0000_001_MAT_Tire_Hub_009/m_SM_Hub_R_0000_001_SM_Hub_R_0000_001_MAT_Tire_Hub_009_m_MAT_Tire_Hub_010_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Disk_R_0000_001_SM_Disk_R_0000_001_MAT_Tire_Disk_011/m_SM_Disk_R_0000_001_SM_Disk_R_0000_001_MAT_Tire_Disk_011_m_MAT_Tire_Disk1_0")])
+cut_box = AABB(-0.950, -0.050, 1.054, 0.400, 0.750, 0.760)
+
+[node name="WheelRLCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.755, 0.3265, -1.389)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/16_tire_map_c/16_tire_map_c_tire1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/SM_Hub_L_0000_001_SM_Hub_L_0000_001_MAT_Tire_Hub/SM_Hub_L_0000_001_SM_Hub_L_0000_001_MAT_Tire_Hub_m_MAT_Tire_Hub1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/SM_Disk_L_0000_001_SM_Disk_L_0000_001_MAT_Tire_Disk/SM_Disk_L_0000_001_SM_Disk_L_0000_001_MAT_Tire_Disk_m_MAT_Tire_Disk1_0")])
+cut_box = AABB(0.550, -0.050, -1.768, 0.400, 0.750, 0.760)
+
+[node name="WheelRRCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.755, 0.3265, -1.389)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/16_tire_map_c/16_tire_map_c_tire1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/SM_Hub_R_0000_001_SM_Hub_R_0000_001_MAT_Tire_Hub_009/SM_Hub_R_0000_001_SM_Hub_R_0000_001_MAT_Tire_Hub_009_m_MAT_Tire_Hub_010_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/SM_Disk_R_0000_001_SM_Disk_R_0000_001_MAT_Tire_Disk_011/SM_Disk_R_0000_001_SM_Disk_R_0000_001_MAT_Tire_Disk_011_m_MAT_Tire_Disk1_0")])
+cut_box = AABB(-0.950, -0.050, -1.768, 0.400, 0.750, 0.760)
+
+[node name="SteeringWheel" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.392, 0.85, 0.33)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_045/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_045_m_MAT_Details_MAT1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_046/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_046_m_MAT_Details_INT1_0")])
+cut_box = AABB(0.187, 0.645, 0.280, 0.410, 0.410, 0.105)
+cut_tilt = Vector3(16.6, 0, 0)
+
+[node name="SteeringWheelRotator" type="SteeringWheelRotator" parent="SteeringWheel"]
+lock_degrees = 990.0
+axis = Vector3(0, 0.29, -0.957)
+
+[node name="MirrorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey5/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey5_m_MAT_Details_MAT1_0")])
+cut_box = AABB(0.780, 0.910, 0.450, 0.205, 0.120, 0.085)
+
+[node name="CarMirror" type="CarMirror" parent="MirrorLeftCut"]
+fov = 18.0
+
+[node name="MirrorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey5/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey5_m_MAT_Details_MAT1_0")])
+cut_box = AABB(-0.985, 0.910, 0.450, 0.205, 0.120, 0.085)
+
+[node name="CarMirror" type="CarMirror" parent="MirrorRightCut"]
+fov = 18.0
+
+[node name="RearViewMirrorCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_045/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_045_m_MAT_Details_MAT1_0")])
+cut_box = AABB(-0.130, 1.225, 0.275, 0.210, 0.090, 0.021)
+
+[node name="CarMirror" type="CarMirror" parent="RearViewMirrorCut"]
+fov = 12.0
+
+[node name="LowBeamLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006_m_MAT_Lights1_0")])
+cut_box = AABB(0.560, 0.540, 1.850, 0.250, 0.250, 0.330)
+
+[node name="HighBeamLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006_m_MAT_Lights1_0")])
+cut_box = AABB(0.395, 0.535, 1.900, 0.175, 0.175, 0.300)
+
+[node name="FrontMarkerLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006_m_MAT_Lights1_0")])
+cut_box = AABB(0.770, 0.390, 1.800, 0.140, 0.140, 0.250)
+
+[node name="MirrorRepeaterLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey2/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey2_m_MAT_Lights1_0")])
+cut_box = AABB(0.800, 0.900, 0.400, 0.300, 0.200, 0.200)
+
+[node name="RearIndicatorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051_m_MAT_Lights1_0")])
+cut_box = AABB(0.580, 0.775, -2.480, 0.230, 0.100, 0.280)
+
+[node name="ReverseLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051_m_MAT_Lights1_0")])
+cut_box = AABB(0.340, 0.775, -2.480, 0.240, 0.100, 0.280)
+
+[node name="TailLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051_m_MAT_Lights1_0")])
+cut_box = AABB(0.320, 0.650, -2.480, 0.500, 0.125, 0.280)
+
+[node name="LowBeamRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006_m_MAT_Lights1_0")])
+cut_box = AABB(-0.810, 0.540, 1.850, 0.250, 0.250, 0.330)
+
+[node name="HighBeamRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006_m_MAT_Lights1_0")])
+cut_box = AABB(-0.570, 0.535, 1.900, 0.175, 0.175, 0.300)
+
+[node name="FrontMarkerRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006/m_SM_FrontKit_0000_001_SM_FrontKit_0000_001_MAT_Glass_006_m_MAT_Lights1_0")])
+cut_box = AABB(-0.910, 0.390, 1.800, 0.140, 0.140, 0.250)
+
+[node name="MirrorRepeaterRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey2/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey2_m_MAT_Lights1_0")])
+cut_box = AABB(-1.100, 0.900, 0.400, 0.300, 0.200, 0.200)
+
+[node name="RearIndicatorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051_m_MAT_Lights1_0")])
+cut_box = AABB(-0.810, 0.775, -2.480, 0.230, 0.100, 0.280)
+
+[node name="ReverseRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051_m_MAT_Lights1_0")])
+cut_box = AABB(-0.580, 0.775, -2.480, 0.240, 0.100, 0.280)
+
+[node name="TailRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_051_m_MAT_Lights1_0")])
+cut_box = AABB(-0.820, 0.650, -2.480, 0.500, 0.125, 0.280)
+
+[node name="ThirdBrakeCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_044/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_044_m_MAT_Lights1_0")])
+cut_box = AABB(-0.170, 0.980, -2.020, 0.340, 0.200, 0.220)
+
+[node name="HeadlightLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.686, 0.661, 2.1)
+kind = 0
+parts = Array[NodePath]([NodePath("../LowBeamLeftCut/Piece"), NodePath("../LowBeamRightCut/Piece")])
+cast = 1
+light_range = 60.0
+light_energy = 4.0
+spot_angle = 32.0
+direction = Vector3(0, -0.06, 1)
+shadows = true
+color = Color(1, 0.94, 0.82, 1)
+glow = 3.0
+
+[node name="HeadlightRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.686, 0.661, 2.1)
+kind = 0
+cast = 1
+light_range = 60.0
+light_energy = 4.0
+spot_angle = 32.0
+direction = Vector3(0, -0.06, 1)
+shadows = true
+color = Color(1, 0.94, 0.82, 1)
+
+[node name="HighBeam" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 2.18)
+kind = 1
+parts = Array[NodePath]([NodePath("../HighBeamLeftCut/Piece"), NodePath("../HighBeamRightCut/Piece")])
+cast = 1
+light_range = 140.0
+light_energy = 6.0
+spot_angle = 20.0
+direction = Vector3(0, -0.015, 1)
+color = Color(1, 0.95, 0.85, 1)
+glow = 3.0
+
+[node name="TailBrakeLights" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, -2.5)
+kind = 2
+parts = Array[NodePath]([NodePath("../TailLeftCut/Piece"), NodePath("../TailRightCut/Piece")])
+color = Color(1, 0.06, 0.03, 1)
+glow = 5.0
+cast = 2
+light_range = 2.8
+light_energy = 1.2
+
+[node name="ThirdBrakeLight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.07, -1.95)
+kind = 3
+parts = Array[NodePath]([NodePath("../ThirdBrakeCut/Piece")])
+color = Color(1, 0.05, 0.03, 1)
+glow = 5.0
+
+[node name="ReverseLights" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, -2.5)
+kind = 4
+parts = Array[NodePath]([NodePath("../ReverseLeftCut/Piece"), NodePath("../ReverseRightCut/Piece")])
+color = Color(1, 1, 0.95, 1)
+glow = 4.0
+cast = 1
+direction = Vector3(0, -0.3, -1)
+light_range = 10.0
+light_energy = 1.6
+spot_angle = 55.0
+
+[node name="FrontIndicatorLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.84, 0.46, 1.95)
+kind = 5
+parts = Array[NodePath]([NodePath("../FrontMarkerLeftCut/Piece"), NodePath("../MirrorRepeaterLeftCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 1.0
+
+[node name="RearIndicatorLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.69, 0.82, -2.45)
+kind = 5
+parts = Array[NodePath]([NodePath("../RearIndicatorLeftCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 0.9
+
+[node name="FrontIndicatorRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.84, 0.46, 1.95)
+kind = 6
+parts = Array[NodePath]([NodePath("../FrontMarkerRightCut/Piece"), NodePath("../MirrorRepeaterRightCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 1.0
+
+[node name="RearIndicatorRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.69, 0.82, -2.45)
+kind = 6
+parts = Array[NodePath]([NodePath("../RearIndicatorRightCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 0.9
+
+[node name="DriverGlass" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey3/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey3_m_MAT_Glass1_0")])
+cut_box = AABB(0.600, 0.900, -0.360, 0.260, 0.460, 0.830)
+
+[node name="PassengerGlass" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey3/m_SM_Base_0000_001_SM_Base_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey3_m_MAT_Glass1_0")])
+cut_box = AABB(-0.860, 0.900, -0.360, 0.260, 0.460, 0.830)
+
+[node name="BonnetCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0.83)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Hood_0000_001_SM_Hood_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_030/m_SM_Hood_0000_001_SM_Hood_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_030_m_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Hood_0000_001_SM_Hood_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_031/m_SM_Hood_0000_001_SM_Hood_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_031_m_MAT_Details_EXT1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Hood_0000_001_SM_Hood_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_032/m_SM_Hood_0000_001_SM_Hood_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_032_m_MAT_Details_MAT1_0")])
+cut_box = AABB(-0.800, 0.500, 0.780, 1.600, 0.500, 1.470)
+
+[node name="TrunkTopCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.07, -1.98)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_049/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_049_m_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_054/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_054_m_MAT_Details_MAT1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_053/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_053_m_MAT_Details_EXT1_0")])
+cut_box = AABB(-0.640, 0.880, -2.560, 1.280, 0.210, 0.570)
+
+[node name="TrunkFaceCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.07, -1.98)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_049/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_049_m_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_054/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_054_m_MAT_Details_MAT1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_053/m_SM_RearKit_0000_001_SM_RearKit_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_053_m_MAT_Details_EXT1_0")])
+cut_box = AABB(-0.345, 0.450, -2.580, 0.690, 0.430, 0.280)
+
+[node name="DriverWindow" type="CarOpening" parent="."]
+kind = 0
+parts = Array[NodePath]([NodePath("../DriverGlass/Piece")])
+slide = Vector3(0.03, -0.42, 0)
+
+[node name="PassengerWindow" type="CarOpening" parent="."]
+kind = 1
+parts = Array[NodePath]([NodePath("../PassengerGlass/Piece")])
+slide = Vector3(-0.03, -0.42, 0)
+
+[node name="Bonnet" type="CarOpening" parent="."]
+kind = 2
+parts = Array[NodePath]([NodePath("../BonnetCut/Piece"), NodePath("../BonnetCut/Piece2"), NodePath("../BonnetCut/Piece3")])
+pivot = Vector3(0, 0.95, 0.83)
+angle = -52.0
+
+[node name="Trunk" type="CarOpening" parent="."]
+kind = 3
+parts = Array[NodePath]([NodePath("../TrunkTopCut/Piece"), NodePath("../TrunkTopCut/Piece2"), NodePath("../TrunkTopCut/Piece3"), NodePath("../TrunkFaceCut/Piece"), NodePath("../TrunkFaceCut/Piece2"), NodePath("../TrunkFaceCut/Piece3")])
+pivot = Vector3(0, 1.07, -1.98)
+angle = 55.0
+
+[node name="SelectorCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.002, 0.49, 0.3)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_045/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_045_m_MAT_Details_MAT1_0")])
+cut_box = AABB(-0.035, 0.500, 0.280, 0.075, 0.130, 0.120)
+
+[node name="GearLever" type="GearLever" parent="."]
+parts = Array[NodePath]([NodePath("../SelectorCut/Piece")])
+pivot = Vector3(0.002, 0.49, 0.3)
+pattern = "P/R/N/D"
+stagger = PackedFloat64Array(-0.25, 0.25, -0.25, 0.25)
+side_angle = 10.0
+throw_angle = 11.0
+
+[node name="Cluster" type="Node3D" parent="."]
+position = Vector3(0.372, 0.858, 0.6257)
+rotation = Vector3(-0.4006, 3.14159, 0)
+
+[node name="Backing" type="MeshInstance3D" parent="Cluster"]
+position = Vector3(0, -0.002, -0.0005)
+mesh = SubResource("QuadMesh_cluster")
+surface_material_override/0 = SubResource("Material_cluster")
+
+[node name="Speedometer" type="GaugeDial" parent="Cluster"]
+position = Vector3(0, 0, 0.001)
+radius = 0.04
+min_value = 0.0
+max_value = 260.0
+min_angle = -135.0
+max_angle = 135.0
+major_step = 20.0
+label_every = 2
+unit_text = "km/h"
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Speedometer"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Speedometer/NeedlePivot"]
+source = 0
+min_value = 0.0
+max_value = 260.0
+min_angle = -135.0
+max_angle = 135.0
+axis = Vector3(0, 0.39, -0.921)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Speedometer/NeedlePivot"]
+position = Vector3(0, 0.0190, 0)
+scale = Vector3(1, 0.950, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Speedometer/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="Tachometer" type="GaugeDial" parent="Cluster"]
+position = Vector3(0.088, -0.009, 0.001)
+radius = 0.03
+min_value = 0.0
+max_value = 7000.0
+min_angle = -135.0
+max_angle = 135.0
+major_step = 1000.0
+label_every = 1
+unit_text = "1/min x1000"
+red_from = 6000.0
+label_divisor = 1000.0
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Tachometer"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Tachometer/NeedlePivot"]
+source = 1
+min_value = 0.0
+max_value = 7000.0
+min_angle = -135.0
+max_angle = 135.0
+axis = Vector3(0, 0.39, -0.921)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Tachometer/NeedlePivot"]
+position = Vector3(0, 0.0144, 0)
+scale = Vector3(1, 0.720, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Tachometer/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="Coolant" type="GaugeDial" parent="Cluster"]
+position = Vector3(-0.104, -0.006, 0.001)
+radius = 0.016
+min_value = 40.0
+max_value = 130.0
+min_angle = -120.0
+max_angle = 120.0
+major_step = 30.0
+label_every = 1
+unit_text = "°C"
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Coolant"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Coolant/NeedlePivot"]
+source = 2
+min_value = 40.0
+max_value = 130.0
+min_angle = -120.0
+max_angle = 120.0
+axis = Vector3(0, 0.39, -0.921)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Coolant/NeedlePivot"]
+position = Vector3(0, 0.0084, 0)
+scale = Vector3(1, 0.420, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Coolant/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="Fuel" type="GaugeDial" parent="Cluster"]
+position = Vector3(-0.066, -0.006, 0.001)
+radius = 0.016
+min_value = 0.0
+max_value = 1.0
+min_angle = -120.0
+max_angle = 120.0
+major_step = 0.5
+label_every = 1
+unit_text = "FUEL"
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Fuel"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Fuel/NeedlePivot"]
+source = 3
+min_value = 0.0
+max_value = 1.0
+min_angle = -120.0
+max_angle = 120.0
+axis = Vector3(0, 0.39, -0.921)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Fuel/NeedlePivot"]
+position = Vector3(0, 0.0084, 0)
+scale = Vector3(1, 0.420, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Fuel/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="DashDisplay" type="DashDisplay" parent="Cluster"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.088, -0.03, 0.004)
+pixel_size = 0.00016
+font_size = 64
+outline_size = 0
+modulate = Color(1, 0.55, 0.15, 1)
+
+[node name="ClusterLamps" type="DashTelltales" parent="."]
+position = Vector3(0.372, 0.822, 0.614)
+normal = Vector3(0, 0.39, -0.921)
+lamps = PackedStringArray("check", "charge", "oil", "brake", "abs", "tc", "esc", "headlights", "high_beam")
+text_height = 0.0038
+
+[node name="ArrowLamps" type="DashTelltales" parent="."]
+position = Vector3(0.372, 0.897, 0.644)
+normal = Vector3(0, 0.39, -0.921)
+lamps = PackedStringArray("left", "right")
+text_height = 0.006
+gap = 0.12
+
+[node name="DashIllumination" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.372, 0.897, 0.548)
+kind = 0
+cast = 2
+light_range = 0.12
+light_energy = 0.04
+color = Color(1, 0.6, 0.3, 1)
+
+[node name="IgnitionKey" type="IgnitionKey" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.182, 0.792, 0.528)
+axis = Vector3(0.11, 0.36, -0.926)
+
+[node name="BrakePedal" type="PedalMover" parent="."]
+source = 1
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_046/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_046_m_MAT_Details_INT1_0")])
+cut_box = AABB(0.3, 0.26, 0.66, 0.15, 0.2, 0.17)
+pivot = Vector3(0.38, 0.62, 0.86)
+travel = -18.0
+
+[node name="ThrottlePedal" type="PedalMover" parent="."]
+source = 0
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_02_fbx/RootNode/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_046/m_SM_Interior_0000_001_SM_Interior_0000_001_MAT_E320_W210_4matic_Sedan_2001_Metallic_Grey_046_m_MAT_Details_INT1_0")])
+cut_box = AABB(0.15, 0.25, 0.64, 0.1, 0.16, 0.13)
+pivot = Vector3(0.2, 0.6, 0.86)
+travel = -14.0
+
+[node name="CarRadio" type="CarRadio" parent="."]
+position = Vector3(-0.012, 0.829, 0.535)
+rotation = Vector3(0.512, 0, 0)
+width = 0.172
+fascia = Vector2(0.2, 0.06)
+
+[node name="CarAudio" type="CarAudio" parent="."]
+sound_folder = "res://audio/mercedes"
+engine_position = Vector3(0, 0.6, 1.7)
+turbo_whistle = 0.0
+
+[node name="CabinLightFront" type="CabinLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+energy = 0.75
+
+[node name="CabinLightRear" type="CabinLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -1)
+energy = 0.45
+
+[node name="DriverHead" type="Marker3D" parent="."]
+position = Vector3(0.37, 1.13, -0.04)
+
+[node name="FL" type="VehicleWheel3D" parent="."]
+position = Vector3(0.755, 0.4515, 1.433)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.315
+wheel_rest_length = 0.24
+suspension_travel = 0.2
+suspension_max_force = 24000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="FL" node_paths=PackedStringArray("model")]
+model = NodePath("../../WheelFLCut")
+hub = Vector3(0.755, 0.3265, 1.433)
+search_radius = 0.22
+
+[node name="FR" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.755, 0.4515, 1.433)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.315
+wheel_rest_length = 0.24
+suspension_travel = 0.2
+suspension_max_force = 24000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="FR" node_paths=PackedStringArray("model")]
+model = NodePath("../../WheelFRCut")
+hub = Vector3(-0.755, 0.3265, 1.433)
+search_radius = 0.22
+
+[node name="RL" type="VehicleWheel3D" parent="."]
+position = Vector3(0.755, 0.4515, -1.389)
+use_as_traction = true
+
+wheel_radius = 0.315
+wheel_rest_length = 0.24
+suspension_travel = 0.2
+suspension_max_force = 24000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="RL" node_paths=PackedStringArray("model")]
+model = NodePath("../../WheelRLCut")
+hub = Vector3(0.755, 0.3265, -1.389)
+search_radius = 0.22
+
+[node name="RR" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.755, 0.4515, -1.389)
+use_as_traction = true
+
+wheel_radius = 0.315
+wheel_rest_length = 0.24
+suspension_travel = 0.2
+suspension_max_force = 24000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="RR" node_paths=PackedStringArray("model")]
+model = NodePath("../../WheelRRCut")
+hub = Vector3(-0.755, 0.3265, -1.389)
+search_radius = 0.22

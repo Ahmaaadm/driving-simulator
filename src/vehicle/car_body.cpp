@@ -69,6 +69,9 @@ void CarBody::update(double p_delta, const CarInput::State &p_controls, const In
 	if (p_controls.trunk) {
 		_toggle_opening(OPENING_TRUNK, p_inputs);
 	}
+	if (p_controls.driver_door) {
+		_toggle_opening(OPENING_DRIVER_DOOR, p_inputs);
+	}
 	for (int i = 0; i < OPENING_COUNT; i++) {
 		const bool window = i == OPENING_DRIVER_WINDOW || i == OPENING_PASSENGER_WINDOW;
 		if (window && !p_inputs.ignition) {
@@ -87,7 +90,7 @@ void CarBody::_toggle_opening(Opening p_opening, const Inputs &p_inputs) {
 		return;
 	}
 	if (!window && !open[p_opening] && p_inputs.speed > LID_MAX_SPEED) {
-		refusal = p_opening == OPENING_BONNET ? "Stop the car to open the bonnet" : "Stop the car to open the trunk";
+		refusal = p_opening == OPENING_BONNET ? "Stop the car to open the bonnet" : (p_opening == OPENING_TRUNK ? "Stop the car to open the trunk" : "Stop the car to open the door");
 		refusal_time = 2.0;
 		return;
 	}

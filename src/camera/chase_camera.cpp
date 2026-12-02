@@ -1,4 +1,5 @@
 #include "camera/chase_camera.h"
+#include "vehicle/car_controller.h"
 
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
@@ -71,6 +72,9 @@ void ChaseCamera::_process(double p_delta) {
 		orbit_pitch = Math::lerp(orbit_pitch, 0.0, blend);
 	}
 
+	// Reversing: swing round to the front, looking back the way the car is going.
+	const CarController *car = Object::cast_to<CarController>(target);
+	reverse_yaw = Math::lerp(reverse_yaw, car && car->is_in_reverse() ? Math::PI : 0.0, 1.0 - Math::exp(-2.5 * p_delta));
 	_place(target_transform);
 }
 
@@ -78,7 +82,7 @@ void ChaseCamera::_place(const Transform3D &p_target) {
 	// Orbit on a sphere around the target: behind its (smoothed) heading, plus the mouse offset.
 	const double radius = Math::sqrt(distance * distance + height * height);
 	const double pitch = Math::atan2(height, distance) + orbit_pitch;
-	const double yaw = follow_yaw + orbit_yaw;
+	const double yaw = follow_yaw + orbit_yaw + reverse_yaw;
 	const Vector3 behind = -Vector3(Math::sin(yaw), 0.0, Math::cos(yaw));
 	const Vector3 offset = behind * Math::cos(pitch) * radius + Vector3(0, Math::sin(pitch) * radius, 0);
 

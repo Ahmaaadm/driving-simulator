@@ -10,9 +10,12 @@
 // Racing-game style speedometer in the bottom-right corner (toggle_speedometer action, F1):
 // a tachometer arc with the redline, a needle that sweeps with the revs, the gear, big digital
 // speed, a shift light, the pedal bars (throttle / brake / clutch / handbrake) and a row of
-// tell-tales: indicators, headlights, high beam, hazards, ABS / TC / ESC, handbrake, battery
-// and oil (ignition on, engine off). Styles: Full, Minimal (speed and gear), Off; saved with
-// the speed unit in user://settings.cfg.
+// tell-tales: indicators, headlights, high beam, hazards, ABS / TC / ESC, handbrake, charge,
+// oil pressure, check engine, coolant temperature, low fuel, tyre pressure, brake system and
+// oil level. Full also shows the revs as a number and an engine panel: oil pressure,
+// temperature and level, coolant, fuel, battery voltage, boost (turbo), clutch and brake
+// temperatures, and the four tyres (pressure, temperature by colour). Styles: Full, Minimal
+// (speed and gear), Off; saved with the speed unit in user://settings.cfg.
 class Speedometer : public godot::Control {
 	GDCLASS(Speedometer, godot::Control)
 
@@ -42,6 +45,8 @@ private:
 	void _draw_tach(const godot::Vector2 &p_centre, double p_radius, CarController *p_car);
 	void _draw_pedals(const godot::Vector2 &p_origin, double p_height, CarController *p_car);
 	void _draw_telltales(const godot::Vector2 &p_centre, CarController *p_car);
+	void _draw_engine_panel(const godot::Vector2 &p_top_left, double p_height, CarController *p_car);
+	void _draw_tyres(const godot::Vector2 &p_centre, CarController *p_car);
 	void _arrow(const godot::Vector2 &p_centre, bool p_left, const godot::Color &p_color);
 	void _badge(const godot::Vector2 &p_position, const godot::String &p_text, const godot::Color &p_color);
 
