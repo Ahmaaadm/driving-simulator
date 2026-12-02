@@ -1367,11 +1367,11 @@ Road::Sample Road::_sample_at(double p_distance) const {
 
 void Road::_build_bumps(Node3D *p_root) {
 	// Speed humps: listed ones, and every BUMP_SPACING m along village streets (clear of
-	// corners, zone changes and junctions). 3.8 m long, 7.5 cm high, a smooth rise and fall
+	// corners, zone changes and junctions). 3.8 m long, 10 cm high, a smooth rise and fall
 	// across the whole carriageway, painted in yellow and black stripes.
-	constexpr double BUMP_SPACING = 140.0;
+	constexpr double BUMP_SPACING = 80.0;
 	constexpr double LENGTH = 3.8;
-	constexpr double HEIGHT = 0.075;
+	constexpr double HEIGHT = 0.10;
 	bump_list.clear();
 	for (const double d : speed_bumps) {
 		bump_list.push_back(d);

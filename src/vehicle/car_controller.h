@@ -239,6 +239,7 @@ public:
 	double get_road_wetness() const { return wetness; }
 	// The last crash: how hard (m/s of sudden speed change), for the HUD and tests.
 	double get_last_impact() const { return last_impact; }
+	int get_impact_count() const { return impact_count; } // hits so far, for the driving score
 
 	// --- Engine oil: level (burnt slowly, faster by a worn engine; a cracked sump leaks), age
 	// (km since the change: old oil thins out) and temperature. Low or old oil means low
@@ -529,6 +530,7 @@ private:
 	double wetness = 0.0;
 	godot::Vector3 impact_dv; // car space, summed over the steps of one crash
 	double last_impact = 0.0;
+	int impact_count = 0;
 	double settle_time = 0.5; // s after a teleport in which nothing counts as a crash
 	unsigned int damage_seed = 777u;
 	double _damage_random();

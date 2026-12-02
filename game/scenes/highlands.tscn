@@ -206,7 +206,7 @@ peaks = PackedVector4Array(-1269.7, 1599.8, 298.0, 330.0, -1023.3, 1057.2, 141.4
 spawn_node = NodePath("../Road")
 cars = [ExtResource("2_car"), ExtResource("4_rosa"), ExtResource("5_wagon"), ExtResource("6_e320"), ExtResource("7_lc250"), ExtResource("8_w212")]
 car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)")
-users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/MiniMap"), NodePath("../HUD/GMeter"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
+users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/MiniMap"), NodePath("../HUD/GMeter"), NodePath("../HUD/DrivingScore"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
 chase_camera = NodePath("../ChaseCamera")
 fpv_camera = NodePath("../FPVCamera")
 virtual_mirror = NodePath("../HUD/VirtualMirror")
@@ -281,6 +281,18 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="DrivingScore" type="DrivingScore" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -480.0
+offset_top = 16.0
+offset_right = -262.0
+offset_bottom = 320.0
+grow_horizontal = 0
+mouse_filter = 2
+speed_limit = 80.0
 
 [node name="GMeter" type="GMeter" parent="HUD"]
 anchors_preset = 2

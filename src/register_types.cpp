@@ -26,6 +26,8 @@
 #include "cockpit/steering_wheel_rotator.h"
 #include "cockpit/warning_light.h"
 #include "ui/debug_hud.h"
+#include "ui/driving_score.h"
+#include "vehicle/exhaust_smoke.h"
 #include "ui/g_meter.h"
 #include "ui/game_menu.h"
 #include "ui/mini_map.h"
@@ -88,6 +90,8 @@ void initialize_driving_sim_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_RUNTIME_CLASS(MainMenu);
 	GDREGISTER_RUNTIME_CLASS(MirrorAdjuster);
 	GDREGISTER_RUNTIME_CLASS(CarTips);
+	GDREGISTER_RUNTIME_CLASS(DrivingScore);
+	GDREGISTER_RUNTIME_CLASS(ExhaustSmoke);
 	GDREGISTER_RUNTIME_CLASS(Tutorial);
 	GDREGISTER_RUNTIME_CLASS(CarDetails);
 	GDREGISTER_CLASS(DigitalDisplayCanvas);

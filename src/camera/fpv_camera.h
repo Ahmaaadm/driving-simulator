@@ -48,6 +48,10 @@ public:
 	double get_base_fov() const { return base_fov; }
 	void set_seat_offset(const godot::Vector3 &p_value);
 	godot::Vector3 get_seat_offset() const { return seat_offset; }
+	// The eye in car space without the shake: mirrors reflect from here, so the image holds
+	// still in the glass the way a driver's eyes steady it.
+	godot::Vector3 get_steady_eye() const { return steady_eye; }
+	bool has_steady_eye() const { return steady_eye_valid; }
 	void set_head_movement(double p_value) { head_movement = p_value; }
 	double get_head_movement() const { return head_movement; }
 	void set_camera_shake(double p_value) { camera_shake = p_value; }
@@ -75,7 +79,7 @@ private:
 	NodeRef<godot::Camera3D> alternate_camera_ref;
 
 	// Player settings (0..1 sliders are "intensity", 0.5 = the doc's recommended default).
-	double base_fov = 60.0; // vertical degrees
+	double base_fov = 100.0; // vertical degrees (the widest: it shows the mirrors and the road together)
 	godot::Vector3 seat_offset; // m, ±0.1 on each axis, car space (+X left, +Y up, +Z forward)
 	double head_movement = 0.5;
 	double camera_shake = 0.5;
@@ -89,7 +93,10 @@ private:
 	double head_smooth_time = 0.12; // s
 	double nod_per_g = 2.0; // degrees of pitch per g of braking/acceleration
 
+	godot::Vector3 _default_seat() const;
 	godot::Vector3 head_offset; // car space
+	godot::Vector3 steady_eye; // car space
+	bool steady_eye_valid = false;
 	godot::Vector3 head_velocity; // for the spring-damper
 	double nod = 0.0; // degrees
 

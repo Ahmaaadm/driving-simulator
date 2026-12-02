@@ -1,5 +1,6 @@
 #include "ui/main_menu.h"
 
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/audio_stream_player.hpp>
 #include <godot_cpp/classes/audio_stream_mp3.hpp>
 #include <godot_cpp/classes/audio_stream_player3d.hpp>
@@ -64,6 +65,30 @@ using namespace godot;
 namespace {
 constexpr double ORBIT_SPEED = 0.12; // rad/s
 constexpr double PLATFORM_RADIUS = 4.2;
+constexpr double HINT_TIME = 5.0; // s each loading hint stays up
+
+// Shown while a map loads.
+const char *HINTS[] = {
+	"Mistakes cost points: stalling, crashing, grinding gears, over-revving, harsh braking and speeding.",
+	"Every 500 m without a mistake earns points, and more the longer your clean streak lasts.",
+	"Brake early and gently: a smooth stop from over 25 km/h is worth points.",
+	"Manual car: press the clutch all the way down before changing gear, or the gears grind.",
+	"Pulling away in a manual: lift the clutch slowly while you add a little throttle.",
+	"Let the clutch up in first gear without throttle and the engine stalls, like a real car.",
+	"Engine shuddering at low revs? Change down a gear.",
+	"Automatics: W drives, S brakes, E and Q move the selector between R, N and D.",
+	"F8 shows tips for the car you are driving: windows, lights, wipers and more.",
+	"F9 lets you adjust the mirrors. Set them before you drive off.",
+	"Put it in reverse and the view turns round to look behind you.",
+	"Watch the temperature gauge: an overheating engine loses power, then the head gasket goes.",
+	"Low on fuel? Stop at a fuel station with the engine off to fill up.",
+	"In the rain, bald tyres aquaplane early. Slow down on wet roads.",
+	"The parking sensors beep faster as you get closer. A steady tone means stop.",
+	"Release the handbrake before you drive off, or it costs you points.",
+	"F11 switches between fullscreen and a window.",
+	"Your best score on each map is saved. Try to beat it.",
+};
+constexpr int HINT_COUNT = int(sizeof(HINTS) / sizeof(HINTS[0]));
 } // namespace
 
 void MainMenu::_ready() {
@@ -468,6 +493,10 @@ void MainMenu::_process(double p_delta) {
 		}
 	}
 	if (!loading_map.is_empty()) {
+		hint_time += p_delta;
+		if (hint_time >= HINT_TIME) {
+			_next_hint();
+		}
 		Array progress;
 		const ResourceLoader::ThreadLoadStatus status = loader->load_threaded_get_status(loading_map, progress);
 		if (progress.size() > 0) {
@@ -523,6 +552,12 @@ void MainMenu::tutorial() {
 	_load("res://scenes/tutorial.tscn", "Tutorial");
 }
 
+void MainMenu::_next_hint() {
+	hint_time = 0.0;
+	hint_index = (hint_index + 1) % HINT_COUNT;
+	loading_hint->set_text(String::utf8("TIP  ·  ") + String::utf8(HINTS[hint_index]));
+}
+
 void MainMenu::_load(const String &p_scene, const String &p_title) {
 	if (!loading_map.is_empty()) {
 		return;
@@ -530,6 +565,8 @@ void MainMenu::_load(const String &p_scene, const String &p_title) {
 	loading->set_visible(true);
 	loading_label->set_text(p_title.to_upper());
 	loading_bar->set_value(0.0);
+	hint_index = int(UtilityFunctions::randi_range(0, HINT_COUNT - 1));
+	_next_hint();
 	loading_map = p_scene;
 	ResourceLoader::get_singleton()->load_threaded_request(loading_map, "PackedScene", true);
 }
@@ -806,6 +843,7 @@ void MainMenu::_build_ui() {
 	_menu_button(column, "Map")->connect("pressed", callable_mp(this, &MainMenu::_show).bind(int(PAGE_MAP)));
 	_menu_button(column, "Settings")->connect("pressed", callable_mp(this, &MainMenu::_show).bind(int(PAGE_SETTINGS)));
 	_menu_button(column, "Controls")->connect("pressed", callable_mp(this, &MainMenu::_show).bind(int(PAGE_HELP)));
+	_menu_button(column, "Credits")->connect("pressed", callable_mp(this, &MainMenu::_show).bind(int(PAGE_CREDITS)));
 	_menu_button(column, "Quit")->connect("pressed", callable_mp(this, &MainMenu::_on_quit));
 	Control *spacer = memnew(Control);
 	spacer->set_v_size_flags(Control::SIZE_EXPAND_FILL);
@@ -994,6 +1032,54 @@ void MainMenu::_build_ui() {
 		scroll->add_child(list);
 		controls_help::build(list);
 	}
+	// --- Credits & licences.
+	{
+		VBoxContainer *wrap = nullptr;
+		credits_page = big_panel(root, "Credits", title_font, &wrap);
+		ScrollContainer *scroll = memnew(ScrollContainer);
+		scroll->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
+		scroll->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+		wrap->add_child(scroll);
+		VBoxContainer *list = memnew(VBoxContainer);
+		list->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+		list->add_theme_constant_override("separation", 4);
+		scroll->add_child(list);
+		const auto heading = [&](const char *p_text) {
+			Control *gap = memnew(Control);
+			gap->set_custom_minimum_size(Vector2(0, 8));
+			list->add_child(gap);
+			Label *h = text_label(list, String::utf8(p_text), 15, MENU_ACCENT);
+			h->add_theme_font_override("font", menu_font);
+		};
+		const auto line = [&](const char *p_text) {
+			text_label(list, String::utf8(p_text), 14, Color(MENU_TEXT, 0.85), true);
+		};
+		heading("DRIVING SIMULATOR");
+		line("Created by malloc  ·  Discord: mallloc");
+		line("A free, non-commercial project made to share the real driving experience.");
+		heading("ENGINE");
+		line("Godot Engine 4.7 (godotengine.org), MIT License. Copyright (c) 2014-present Godot Engine contributors, (c) 2007-2014 Juan Linietsky, Ariel Manzur.");
+		line("godot-cpp (GDExtension C++ bindings), MIT License.");
+		heading("CARS AND MODELS (Sketchfab)");
+		line("Toyota Corolla Levin AE92 GT APEX Kouki by Nix_Dektara, CC BY 4.0.");
+		line("Mitsubishi Fuso Rosa by Jean-llace cars, CC BY 4.0.");
+		line("Truck Wheels by HGowl, CC BY 4.0.");
+		line("Car Radio by Nohal, CC BY-SA 4.0.");
+		line("Some Mercedes...? (the 1982 Station Wagon) by Barbo, CC BY 4.0.");
+		line("2002 Mercedes-Benz E320 W210 4Matic by Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial).");
+		line("2024 Toyota Land Cruiser 250 First Edition by Ddiaz Design, CC BY-NC-SA 4.0 (non-commercial).");
+		line("Mercedes E Class W212 by Peter_D, CC BY 4.0.");
+		line("Driver character by its Sketchfab author, CC BY 4.0.");
+		heading("SOUNDS (Freesound, CC0)");
+		line("producerdan, RichieMcMullen, microman502, audible-edge, rockittt, mrmccormack, vacuumfan7072, Audy_Leonard, erik90, chungus43A, Mihacappy, 13FPanska_Sychra_Petr, Disasteradio, cheesepuff.");
+		heading("MUSIC");
+		line("Menu: \"Cool Hip Hop Loop\" by sergequadrado (Pixabay Content License).");
+		line("Radio: \"دعي قلبي\" sung by Bassam Shams (المنشد بسام شمص).");
+		heading("LICENCES");
+		line("The game's own code is under the MIT License. The models keep their own licences above: CC BY needs credit, CC BY-SA and CC BY-NC-SA changes must keep the same licence, and NC models may not be used commercially, so this game is free and not for sale.");
+		line("Car makes and model names belong to their owners. This game is not affiliated with or endorsed by any car maker.");
+		line("Full texts: creativecommons.org/licenses  ·  opensource.org/license/mit");
+	}
 	// --- First time: the tutorial before anything else.
 	if (!Tutorial::is_done()) {
 		PanelContainer *cover = memnew(PanelContainer);
@@ -1032,6 +1118,50 @@ void MainMenu::_build_ui() {
 		welcome_button = go;
 	}
 
+	// --- First launch: what this game is and who made it, before the tutorial.
+	if (!bool(settings::load("about", "seen", false))) {
+		PanelContainer *cover = memnew(PanelContainer);
+		cover->add_theme_stylebox_override("panel", flat(Color(0.02, 0.022, 0.03, 0.88), 0, 0));
+		cover->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT);
+		root->add_child(cover);
+		about = cover;
+		CenterContainer *centre = memnew(CenterContainer);
+		cover->add_child(centre);
+		PanelContainer *card_box = memnew(PanelContainer);
+		Ref<StyleBoxFlat> style = flat(Color(0.05, 0.052, 0.065, 0.97), 4, 36);
+		style->set_border_width(SIDE_TOP, 4);
+		style->set_border_color(MENU_ACCENT);
+		card_box->add_theme_stylebox_override("panel", style);
+		card_box->set_custom_minimum_size(Vector2(680, 0));
+		centre->add_child(card_box);
+		VBoxContainer *box = memnew(VBoxContainer);
+		box->add_theme_constant_override("separation", 14);
+		card_box->add_child(box);
+		Label *title = text_label(box, "DRIVING SIMULATOR", 42, Color(1, 1, 1));
+		title->add_theme_font_override("font", title_font);
+		text_label(box, String::utf8("The goal of this game is to simulate the real driving experience: real clutch, gears and engine behaviour, real mirrors, faults like a weak battery, overheating or a puncture, and the mistakes a driving examiner would mark you down for."), 17, MENU_TEXT, true);
+		text_label(box, String::utf8("Drive like you would in real life. Every mistake costs points, and clean driving earns them."), 17, Color(MENU_TEXT, 0.8), true);
+		Label *by = text_label(box, String::utf8("Created by malloc  ·  Discord: mallloc"), 18, MENU_ACCENT);
+		by->add_theme_font_override("font", menu_font);
+		Button *go = memnew(Button);
+		go->set_text(String::utf8("CONTINUE"));
+		go->add_theme_font_override("font", menu_font);
+		go->add_theme_font_size_override("font_size", 24);
+		go->set_custom_minimum_size(Vector2(0, 60));
+		go->add_theme_stylebox_override("normal", slant(Color(MENU_ACCENT, 0.92), 24, 12));
+		go->add_theme_stylebox_override("hover", slant(Color(1.0, 0.72, 0.32), 24, 12));
+		go->add_theme_stylebox_override("focus", slant(Color(1.0, 0.72, 0.32), 24, 12));
+		for (const char *state : { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color" }) {
+			go->add_theme_color_override(state, Color(0.06, 0.05, 0.04));
+		}
+		go->connect("pressed", callable_mp(this, &MainMenu::_close_about));
+		box->add_child(go);
+		about_button = go;
+		if (welcome) {
+			welcome->set_visible(false); // after this card
+		}
+	}
+
 	// --- Loading: the map's and the car's names over a dark screen, a slanted bar.
 	{
 		PanelContainer *cover = memnew(PanelContainer);
@@ -1053,6 +1183,11 @@ void MainMenu::_build_ui() {
 		loading_bar->add_theme_stylebox_override("background", slant(Color(1, 1, 1, 0.08), 0, 0));
 		loading_bar->add_theme_stylebox_override("fill", slant(MENU_ACCENT, 0, 0));
 		box->add_child(loading_bar);
+		loading_hint = text_label(box, String(), 18, Color(MENU_TEXT, 0.85));
+		loading_hint->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
+		loading_hint->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+		loading_hint->set_custom_minimum_size(Vector2(720, 0));
+		loading_hint->set_h_size_flags(Control::SIZE_SHRINK_CENTER);
 		cover->set_visible(false);
 	}
 
@@ -1067,15 +1202,29 @@ void MainMenu::_show(int p_page) {
 	map_page->set_visible(page == PAGE_MAP);
 	settings_page->set_visible(page == PAGE_SETTINGS);
 	help_page->set_visible(page == PAGE_HELP);
+	credits_page->set_visible(page == PAGE_CREDITS);
 	spec_card->set_visible(page == PAGE_HOME);
 	if (page == PAGE_SETTINGS && graphics_page) {
 		graphics_page->refresh();
 	}
-	if (welcome_button) {
+	if (about_button) {
+		about_button->grab_focus();
+	} else if (welcome_button) {
 		welcome_button->grab_focus();
 	} else if (page == PAGE_HOME && drive_button) {
 		drive_button->grab_focus();
 	}
+}
+
+void MainMenu::_close_about() {
+	settings::save("about", "seen", true);
+	about->queue_free();
+	about = nullptr;
+	about_button = nullptr;
+	if (welcome) {
+		welcome->set_visible(true);
+	}
+	_show(page);
 }
 
 void MainMenu::_on_volume(double p_value, const String &p_bus) {
@@ -1087,7 +1236,7 @@ void MainMenu::_on_quit() {
 }
 
 void MainMenu::_unhandled_input(const Ref<InputEvent> &p_event) {
-	if (welcome) {
+	if (welcome || about) {
 		return; // the tutorial first
 	}
 	if (page == PAGE_HOME && loading_map.is_empty()) {

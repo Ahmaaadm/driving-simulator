@@ -40,6 +40,7 @@ enum Task {
 	TASK_PARK,
 	TASK_RADIO,
 	TASK_VIEW,
+	TASK_SEAT, // required: the seat and view set to suit this player, confirmed with Enter
 	// The manual gearbox.
 	TASK_GEAR_1,
 	TASK_MOVE_OFF,
@@ -61,6 +62,7 @@ struct Step {
 
 const Step STEPS[] = {
 	{ "Welcome", "This is the Toyota Land Cruiser 250. In a few minutes you will know every control. Look round with the mouse at any time.", "", TASK_NONE, "" },
+	{ "Your seat", "Everyone sits differently and every screen is different, so set your driving position now. {seat_up} / {seat_down} raise and lower the seat, {seat_forward} / {seat_back} move it forward and back, {fov_up} / {fov_down} widen or narrow the view. You should see the road well ahead and the instruments. It is saved for each car.", "Adjust the seat height ({seat_up} / {seat_down}) and the view ({fov_up} / {fov_down}).", TASK_SEAT, "" },
 	{ "The steering wheel", "Steer with {steer_left} / {steer_right} (or a gamepad stick, or a steering wheel). It turns like the real one: almost three turns from lock to lock.", "", TASK_NONE, "SteeringWheel" },
 	{ "Ignition", "The key has three positions: off, ON (the dashboard lights up) and START.", "Press {engine_toggle} to turn the key to ON.", TASK_IGNITION, "" },
 	{ "The instruments", "Speed in the middle, the revs, fuel and temperature, the selector's position (P R N D) and the warning lamps. They wake up with the ignition.", "", TASK_NONE, "ClusterDisplay" },
@@ -87,6 +89,7 @@ constexpr int STEP_COUNT = sizeof(STEPS) / sizeof(STEPS[0]);
 // The optional second course: a manual gearbox (the AE92's 5-speed), clutch and gears only.
 const Step MANUAL_STEPS[] = {
 	{ "The manual gearbox", "This is the Toyota Corolla AE92: a 5-speed manual, worked by you. The gear lever has the classic H pattern: 1 2 3 4 5 and reverse; the middle is neutral.", "", TASK_NONE, "GearLever" },
+	{ "Your seat", "A different car: set your driving position again. {seat_up} / {seat_down} raise and lower the seat, {seat_forward} / {seat_back} move it forward and back, {fov_up} / {fov_down} widen or narrow the view. You should see the road well ahead and the instruments. It is saved for each car.", "Adjust the seat height ({seat_up} / {seat_down}) and the view ({fov_up} / {fov_down}).", TASK_SEAT, "" },
 	{ "The clutch", "The clutch ({clutch}) disconnects the engine from the wheels. Press it before every gear change and to stop without stalling; let it up slowly to move off. (The automatic clutch is off for this lesson.)", "", TASK_NONE, "ClutchPedal" },
 	{ "Start the engine", "In neutral, with the clutch down, start it as before.", "Hold {clutch}, press {engine_toggle} for ON, then hold {engine_toggle} until the engine runs.", TASK_ENGINE, "" },
 	{ "First gear", "Clutch down, then select the gear: the keys {gear_1} to {gear_6} pick a gear directly, {gear_reverse} is reverse and {gear_neutral} neutral. Without the clutch the gears grind.", "Hold {clutch} and press {gear_1}.", TASK_GEAR_1, "GearLever" },
@@ -180,6 +183,8 @@ void Tutorial::next_step() {
 	step_time = 0.0;
 	done_time = -1.0;
 	counter = 0.0;
+	seat_height_done = seat_fov_done = false;
+	seat_start_fov = -1.0;
 	if (step >= get_step_count()) {
 		call_deferred("finish", false);
 		return;
@@ -298,6 +303,8 @@ bool Tutorial::_step_done(double p_delta) {
 		}
 		case TASK_VIEW:
 			return input->is_action_just_pressed("change_view");
+		case TASK_SEAT:
+			return false; // confirmed with Enter, once both are adjusted
 		case TASK_GEAR_1:
 			return car->get_gear() == 1;
 		case TASK_MOVE_OFF:
@@ -334,7 +341,11 @@ void Tutorial::_process(double p_delta) {
 	if (s.kind == TASK_NONE) {
 		return;
 	}
-	if (manual && done_time < 0.0 && step >= 4) {
+	if (s.kind == TASK_SEAT) {
+		_update_seat();
+		return;
+	}
+	if (manual && done_time < 0.0 && step >= 5) {
 		CarController *car = _car();
 		const bool stalled = car && !car->is_engine_running() && car->is_ignition_on();
 		const String text = with_keys(s.task);
@@ -360,6 +371,31 @@ void Tutorial::_process(double p_delta) {
 	}
 }
 
+void Tutorial::_update_seat() {
+	FPVCamera *camera = Object::cast_to<FPVCamera>(get_tree()->get_root()->find_child("FPVCamera", true, false));
+	if (!camera) {
+		seat_height_done = seat_fov_done = true; // nothing to adjust
+		return;
+	}
+	if (seat_start_fov < 0.0) {
+		seat_start = camera->get_seat_offset();
+		seat_start_fov = camera->get_base_fov();
+	}
+	const Vector3 seat = camera->get_seat_offset();
+	seat_height_done = seat_height_done || !Math::is_equal_approx(double(seat.y), double(seat_start.y));
+	seat_fov_done = seat_fov_done || !Math::is_equal_approx(camera->get_base_fov(), seat_start_fov);
+	const String tick = String::utf8("✔ "), todo = String::utf8("• ");
+	String text = vformat(String::utf8("%sSeat height %+d cm  (%s)\n%sView %d°  (%s)\nSeat forward / back %+d cm  (%s, optional)"),
+			seat_height_done ? tick : todo, int(Math::round(seat.y * 100.0)), controls_help::keys_for("seat_up") + " / " + controls_help::keys_for("seat_down"),
+			seat_fov_done ? tick : todo, int(Math::round(camera->get_base_fov())), controls_help::keys_for("fov_up") + " / " + controls_help::keys_for("fov_down"),
+			int(Math::round(seat.z * 100.0)), controls_help::keys_for("seat_forward") + " / " + controls_help::keys_for("seat_back"));
+	const bool ready = seat_height_done && seat_fov_done;
+	text += ready ? String::utf8("\nFeels right? Press Enter to continue.") : String::utf8("\nAdjust both to continue.");
+	task->set_text(text);
+	task->add_theme_color_override("font_color", ready ? Color(0.45, 0.95, 0.5) : MENU_ACCENT);
+	footer->set_text(ready ? String::utf8("Enter: continue") : String::utf8("Set your seat and view first (required)"));
+}
+
 void Tutorial::finish(bool p_drive_on) {
 	settings::save("tutorial", "done", true);
 	if (FPVCamera *camera = Object::cast_to<FPVCamera>(get_tree()->get_root()->find_child("FPVCamera", true, false))) {
@@ -375,6 +411,12 @@ void Tutorial::_unhandled_input(const Ref<InputEvent> &p_event) {
 	}
 	// Mark the key handled first: finishing changes the scene, taking us out of the tree.
 	const bool last = step == get_step_count() - 1;
+	if (step_at(manual, step).kind == TASK_SEAT && !(seat_height_done && seat_fov_done)) {
+		if (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER || key->get_keycode() == KEY_BACKSPACE) {
+			get_viewport()->set_input_as_handled(); // required: no skipping this one
+		}
+		return;
+	}
 	if (key->get_keycode() == KEY_ENTER || key->get_keycode() == KEY_KP_ENTER) {
 		get_viewport()->set_input_as_handled();
 		if (last) {

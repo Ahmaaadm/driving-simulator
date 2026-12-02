@@ -1,4 +1,5 @@
 #include "vehicle/car_controller.h"
+#include "vehicle/exhaust_smoke.h"
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -66,6 +67,11 @@ constexpr ModeTuning MODE_TUNING[] = {
 void CarController::_ready() {
 	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
+	}
+	if (!has_node("ExhaustSmoke")) {
+		ExhaustSmoke *smoke = memnew(ExhaustSmoke);
+		smoke->set_name("ExhaustSmoke");
+		add_child(smoke);
 	}
 
 	wheels.clear();
@@ -287,6 +293,7 @@ double CarController::_damage_random() {
 void CarController::_on_impact(const Vector3 &p_local_dv) {
 	const double hit = p_local_dv.length();
 	last_impact = hit;
+	impact_count++;
 	if (!damage_enabled || hit < 2.5) {
 		return;
 	}
@@ -1805,6 +1812,7 @@ void CarController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_aquaplaning"), &CarController::get_aquaplaning);
 	ClassDB::bind_method(D_METHOD("get_road_wetness"), &CarController::get_road_wetness);
 	ClassDB::bind_method(D_METHOD("get_last_impact"), &CarController::get_last_impact);
+	ClassDB::bind_method(D_METHOD("get_impact_count"), &CarController::get_impact_count);
 	ClassDB::bind_method(D_METHOD("get_oil_litres"), &CarController::get_oil_litres);
 	ClassDB::bind_method(D_METHOD("set_oil_litres", "litres"), &CarController::set_oil_litres);
 	ClassDB::bind_method(D_METHOD("get_oil_level"), &CarController::get_oil_level);

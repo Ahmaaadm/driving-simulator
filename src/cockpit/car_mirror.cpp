@@ -1,5 +1,7 @@
 #include "cockpit/car_mirror.h"
 
+#include "camera/fpv_camera.h"
+
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/viewport_texture.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -223,7 +225,14 @@ void CarMirror::_process(double p_delta) {
 
 	// A true reflection: the eye mirrored through the glass plane looks back through the glass,
 	// whose outline is the frustum's window (the near plane lies on the glass).
-	const Vector3 eye_position = in_cockpit ? eye->get_global_position() : _head_position(car_transform);
+	// The driver's eye without the camera's shake, placed with this frame's car transform: the
+	// camera's own position carries road and engine vibration (and may be a frame old), which
+	// made the reflection tremble in the glass.
+	Vector3 eye_position = _head_position(car_transform);
+	if (in_cockpit) {
+		const FPVCamera *fpv = Object::cast_to<FPVCamera>(eye);
+		eye_position = fpv && fpv->has_steady_eye() ? car_transform.xform(fpv->get_steady_eye()) : eye->get_global_position();
+	}
 	const double d = (eye_position - world_centre).dot(n);
 	if (d < 0.02) {
 		viewport->set_update_mode(SubViewport::UPDATE_DISABLED); // behind the glass: nothing to see

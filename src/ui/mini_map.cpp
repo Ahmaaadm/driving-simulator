@@ -394,7 +394,7 @@ void MiniMap::_draw() {
 	draw_polyline(outline, Color(0, 0, 0, 0.8), 1.5, true);
 
 	// The info bar: where (zone), how high, which way.
-	const double heading = Math::fposmod(Math::rad_to_deg(Math::atan2(-forward.x, forward.y)), 360.0); // 0 = north, 90 = east
+	const double heading = Math::fposmod(double(Math::rad_to_deg(Math::atan2(-forward.x, forward.y))), 360.0); // 0 = north, 90 = east
 	const char *points8[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 	const String direction = points8[int(Math::round(heading / 45.0)) % 8];
 	const Rect2 bar(Vector2(size.x * 0.08, size.x + 4.0), Vector2(size.x * 0.84, 26.0));

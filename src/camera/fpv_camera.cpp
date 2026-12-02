@@ -163,7 +163,9 @@ void FPVCamera::_process(double p_delta) {
 	const Vector3 shake = _shake(p_delta);
 
 	const Transform3D car_transform = car->get_global_transform_interpolated();
-	Vector3 eye = car_transform.xform(head->get_position() + seat_offset + head_offset + shake);
+	steady_eye = head->get_position() + seat_offset + head_offset;
+	steady_eye_valid = true;
+	Vector3 eye = car_transform.xform(steady_eye + shake);
 
 	// The car drives along its +Z, a camera looks along its -Z: turn the car's basis around.
 	Basis basis = car_transform.basis.orthonormalized() * Basis(Vector3(0, 1, 0), Math::PI);
@@ -336,7 +338,7 @@ void FPVCamera::set_car(CarController *p_car) {
 	}
 	if (is_inside_tree()) {
 		// Another car (the garage swapped it): its own seat position, fresh head motion.
-		seat_offset = Vector3();
+		seat_offset = _default_seat();
 		set_seat_offset(settings::load(_settings_section(), "offset", seat_offset));
 		head_offset = Vector3();
 		if (p_car) {
@@ -360,7 +362,13 @@ void FPVCamera::_load_settings() {
 	head_movement = settings::load("camera", "head_movement", head_movement);
 	camera_shake = settings::load("camera", "camera_shake", camera_shake);
 	look_to_apex = settings::load("camera", "look_to_apex", look_to_apex);
-	set_seat_offset(settings::load(_settings_section(), "offset", seat_offset));
+	set_seat_offset(settings::load(_settings_section(), "offset", _default_seat()));
+}
+
+Vector3 FPVCamera::_default_seat() const {
+	// A car can set where a typical driver sits (metadata "default_seat"), until the player adjusts it.
+	const CarController *car = car_ref.get();
+	return car ? Vector3(car->get_meta("default_seat", Vector3())) : Vector3();
 }
 
 void FPVCamera::_save_settings() const {

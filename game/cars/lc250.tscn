@@ -9,6 +9,7 @@ size = Vector3(1.94, 0.92, 4.86)
 size = Vector3(1.72, 0.56, 2.9)
 
 [node name="LandCruiser" type="CarController"]
+metadata/default_seat = Vector3(0, 0.06, 0.1)
 mass = 2230.0
 center_of_mass_mode = 1
 center_of_mass = Vector3(0, 0.78, 0.08)

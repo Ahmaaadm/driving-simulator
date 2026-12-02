@@ -56,6 +56,12 @@ private:
 	double step_time = 0.0;
 	double done_time = -1.0; // s since this step's task was done (then it moves on)
 	double counter = 0.0; // a step's own measure (e.g. seconds of steering)
+	// The seat step: what the player has adjusted so far, from where it started.
+	bool seat_height_done = false;
+	bool seat_fov_done = false;
+	godot::Vector3 seat_start;
+	double seat_start_fov = -1.0;
+	void _update_seat();
 
 	godot::CanvasLayer *layer = nullptr;
 	godot::Label *counter_label = nullptr;

@@ -53,7 +53,7 @@ void GameMenu::_ready() {
 
 	// Display options saved last time.
 	if (Control *panel = info_panel_ref.get()) {
-		panel->set_visible(settings::load("hud", "info_panel", true));
+		panel->set_visible(settings::load("hud", "info_panel", false));
 	}
 	if (Node3D *gizmos = gizmos_ref.get()) {
 		gizmos->call_deferred("set_visible", bool(settings::load("hud", "gizmos", false)));

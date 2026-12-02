@@ -100,7 +100,7 @@ public:
 	// side road or a car park opens onto the road.
 	void set_clear_spots(const godot::PackedVector2Array &p_value) { clear_spots = p_value; _queue_rebuild(); }
 	godot::PackedVector2Array get_clear_spots() const { return clear_spots; }
-	// Speed humps at these distances (village streets get them every 140 m anyway).
+	// Speed humps at these distances (village streets get them every 80 m anyway).
 	void set_speed_bumps(const godot::PackedFloat64Array &p_value) { speed_bumps = p_value; _queue_rebuild(); }
 	godot::PackedFloat64Array get_speed_bumps() const { return speed_bumps; }
 	// The village this road's village zones belong to (signs, the mini map).

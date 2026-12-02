@@ -60,6 +60,7 @@ private:
 		PAGE_MAP,
 		PAGE_SETTINGS,
 		PAGE_HELP,
+		PAGE_CREDITS,
 	};
 
 	void _build_showroom();
@@ -102,6 +103,7 @@ private:
 	godot::Control *map_page = nullptr;
 	godot::Control *settings_page = nullptr;
 	godot::Control *help_page = nullptr;
+	godot::Control *credits_page = nullptr;
 	godot::Control *spec_card = nullptr;
 	godot::Label *spec_title = nullptr;
 	godot::Label *spec_subtitle = nullptr;
@@ -113,8 +115,15 @@ private:
 	godot::LocalVector<godot::Button *> map_buttons;
 	godot::Control *loading = nullptr;
 	godot::Label *loading_label = nullptr;
+	godot::Label *loading_hint = nullptr;
+	double hint_time = 0.0;
+	int hint_index = 0;
+	void _next_hint();
 	godot::ProgressBar *loading_bar = nullptr;
 	GraphicsPage *graphics_page = nullptr;
 	godot::Control *welcome = nullptr; // first launch: the tutorial before anything
 	godot::Button *welcome_button = nullptr;
+	godot::Control *about = nullptr; // first launch: what the game is and who made it
+	godot::Button *about_button = nullptr;
+	void _close_about();
 };
