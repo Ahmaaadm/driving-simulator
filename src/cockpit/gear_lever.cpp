@@ -1,4 +1,5 @@
 #include "cockpit/gear_lever.h"
+#include <godot_cpp/variant/quaternion.hpp>
 
 #include <vector>
 
@@ -64,7 +65,51 @@ void GearLever::_setup() {
 		moving_part->set_global_transform(part->get_global_transform());
 		part->set_mesh(still_mesh);
 	}
+	// The boot: its meshes as modelled, in car space, bent from there each time the lever moves.
+	for (int p = 0; p < flex_parts.size(); p++) {
+		Node *node = get_node_or_null(flex_parts[p]);
+		TypedArray<Node> found;
+		if (Object::cast_to<MeshInstance3D>(node)) {
+			found.push_back(node);
+		} else if (node) {
+			found = node->find_children("*", "MeshInstance3D", true, false);
+		}
+		for (int k = 0; k < found.size(); k++) {
+			MeshInstance3D *mesh = Object::cast_to<MeshInstance3D>(found[k]);
+			if (!mesh || mesh->get_mesh().is_null()) {
+				continue;
+			}
+			Flex flex;
+			flex.mesh = mesh;
+			flex.to_car = car_inverse * mesh->get_global_transform();
+			Ref<ArrayMesh> copy;
+			copy.instantiate();
+			const Ref<Mesh> source = mesh->get_mesh();
+			for (int s = 0; s < source->get_surface_count(); s++) {
+				Array arrays = source->surface_get_arrays(s);
+				PackedVector3Array vertices = arrays[Mesh::ARRAY_VERTEX];
+				PackedVector3Array normals = arrays[Mesh::ARRAY_NORMAL];
+				for (int i = 0; i < vertices.size(); i++) {
+					vertices.set(i, flex.to_car.xform(vertices[i]));
+				}
+				for (int i = 0; i < normals.size(); i++) {
+					normals.set(i, flex.to_car.basis.xform(normals[i]).normalized());
+				}
+				Array car_arrays = arrays.duplicate();
+				car_arrays[Mesh::ARRAY_VERTEX] = vertices;
+				car_arrays[Mesh::ARRAY_NORMAL] = normals;
+				flex.surfaces.push_back(car_arrays);
+				Ref<Material> material = mesh->get_surface_override_material(s);
+				flex.materials.push_back(material.is_valid() ? material : source->surface_get_material(s));
+				copy->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+				copy->surface_set_material(s, flex.materials.back());
+			}
+			mesh->set_mesh(copy); // its own copy, rebuilt as it bends
+			flexes.push_back(flex);
+		}
+	}
 }
+
 
 Vector2 GearLever::_gate_position(int p_gear) const {
 	// Names this gear can have in the pattern: "R", the number, and for an automatic's
@@ -144,7 +189,7 @@ void GearLever::_process(double p_delta) {
 		position.x = Math::lerp(offset(from), offset(from + 1), across);
 		const Basis lean = Basis(Vector3(0, 0, 1), Math::deg_to_rad(position.x * side_angle)) *
 				Basis(Vector3(1, 0, 0), Math::deg_to_rad(position.y * throw_angle));
-		lever->set_basis(lean);
+		_apply(lean);
 		return;
 	}
 
@@ -164,7 +209,45 @@ void GearLever::_process(double p_delta) {
 	// Columns to the driver's left lean the knob toward +X; forward rows toward +Z.
 	const Basis lean = Basis(Vector3(0, 0, 1), Math::deg_to_rad(position.x * side_angle)) *
 			Basis(Vector3(1, 0, 0), Math::deg_to_rad(position.y * throw_angle));
-	lever->set_basis(lean);
+	_apply(lean);
+}
+
+void GearLever::_apply(const Basis &p_lean) {
+	lever->set_basis(p_lean);
+	if (flexes.empty() || p_lean.is_equal_approx(last_lean)) {
+		return;
+	}
+	last_lean = p_lean;
+	const Quaternion full = p_lean.get_rotation_quaternion();
+	const double span = Math::max(flex_top - flex_bottom, 0.001);
+	for (Flex &flex : flexes) {
+		Ref<ArrayMesh> mesh = flex.mesh->get_mesh();
+		if (mesh.is_null()) {
+			continue;
+		}
+		const Transform3D to_mesh = flex.to_car.affine_inverse();
+		mesh->clear_surfaces();
+		for (size_t s = 0; s < flex.surfaces.size(); s++) {
+			Array arrays = flex.surfaces[s].duplicate();
+			PackedVector3Array vertices = arrays[Mesh::ARRAY_VERTEX];
+			PackedVector3Array normals = arrays[Mesh::ARRAY_NORMAL];
+			for (int i = 0; i < vertices.size(); i++) {
+				const Vector3 point = vertices[i];
+				const double t = Math::clamp((point.y - flex_bottom) / span, 0.0, 1.0);
+				const Basis bend(Quaternion().slerp(full, t * t * (3.0 - 2.0 * t)));
+				vertices.set(i, to_mesh.xform(pivot + bend.xform(point - pivot)));
+				if (i < normals.size()) {
+					normals.set(i, to_mesh.basis.xform(bend.xform(normals[i])).normalized());
+				}
+			}
+			arrays[Mesh::ARRAY_VERTEX] = vertices;
+			if (normals.size() > 0) {
+				arrays[Mesh::ARRAY_NORMAL] = normals;
+			}
+			mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+			mesh->surface_set_material(int(s), flex.materials[s]);
+		}
+	}
 }
 
 void GearLever::_bind_methods() {
@@ -172,6 +255,12 @@ void GearLever::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_parts"), &GearLever::get_parts);
 	ClassDB::bind_method(D_METHOD("set_pivot", "pivot"), &GearLever::set_pivot);
 	ClassDB::bind_method(D_METHOD("get_pivot"), &GearLever::get_pivot);
+	ClassDB::bind_method(D_METHOD("set_flex_parts", "parts"), &GearLever::set_flex_parts);
+	ClassDB::bind_method(D_METHOD("get_flex_parts"), &GearLever::get_flex_parts);
+	ClassDB::bind_method(D_METHOD("set_flex_bottom", "height"), &GearLever::set_flex_bottom);
+	ClassDB::bind_method(D_METHOD("get_flex_bottom"), &GearLever::get_flex_bottom);
+	ClassDB::bind_method(D_METHOD("set_flex_top", "height"), &GearLever::set_flex_top);
+	ClassDB::bind_method(D_METHOD("get_flex_top"), &GearLever::get_flex_top);
 	ClassDB::bind_method(D_METHOD("set_split_height", "height"), &GearLever::set_split_height);
 	ClassDB::bind_method(D_METHOD("get_split_height"), &GearLever::get_split_height);
 	ClassDB::bind_method(D_METHOD("set_pattern", "pattern"), &GearLever::set_pattern);
@@ -188,6 +277,9 @@ void GearLever::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "pivot", PROPERTY_HINT_NONE, "suffix:m"), "set_pivot", "get_pivot");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "split_height", PROPERTY_HINT_RANGE, "-1,3,0.005,suffix:m"), "set_split_height", "get_split_height");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pattern"), "set_pattern", "get_pattern");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "flex_parts", PROPERTY_HINT_ARRAY_TYPE, "NodePath"), "set_flex_parts", "get_flex_parts");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "flex_bottom", PROPERTY_HINT_NONE, "suffix:m"), "set_flex_bottom", "get_flex_bottom");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "flex_top", PROPERTY_HINT_NONE, "suffix:m"), "set_flex_top", "get_flex_top");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "side_angle", PROPERTY_HINT_RANGE, String::utf8("0,45,0.5,suffix:°")), "set_side_angle", "get_side_angle");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT64_ARRAY, "stagger"), "set_stagger", "get_stagger");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "throw_angle", PROPERTY_HINT_RANGE, String::utf8("0,45,0.5,suffix:°")), "set_throw_angle", "get_throw_angle");

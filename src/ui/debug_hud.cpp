@@ -36,7 +36,7 @@ void DebugHud::_process(double p_delta) {
 			int(Engine::get_singleton()->get_frames_per_second()));
 	text += vformat("throttle %.2f   brake %.2f   clutch %.2f   steer %.2f\n", car->get_throttle(), car->get_brake(), car->get_clutch_pedal(), car->get_steer());
 	const int gear = car->get_gear();
-	const char *gearboxes[] = { "automatic", "manual", "H-pattern" };
+	const char *gearboxes[] = { "automatic", "manual" };
 	const char *modes[] = { "Road", "Sport", "Drift" };
 	text += vformat("engine %s %5d rpm   gear %s (%s)   mode %s\n",
 			car->is_engine_running() ? "on " : (car->is_engine_cranking() ? "..." : (car->is_ignition_on() ? "ign" : "off")), int(car->get_engine_rpm()),
@@ -67,7 +67,7 @@ void DebugHud::_process(double p_delta) {
 				int(car->get_tyre_temp(i)), car->get_tyre_pressure(i), int(car->get_tyre_tread(i) * 100.0), car->get_wheel_toe(i));
 	}
 
-	text += "\nEsc menu   I key (hold = start, in N)   W/S throttle/brake   A/D steer   Space handbrake   Shift clutch   E/Q shift (manual)   1-6, 0, N gears (H-pattern)\n"
+	text += "\nEsc menu   I key (hold = start, in N)   W/S throttle/brake   A/D steer   Space handbrake   Shift clutch   E/Q shift   N neutral\n"
 			"R reset   T start   V cockpit/chase   C/Z/X look back/left/right   Click mouse look   PgUp/PgDn Home/End seat   -/= FOV\n"
 			"L lights   B high beam   , . indicators   / hazards   H horn   O P windows   U bonnet   J trunk\n"
 			"F1 speedometer   F5 mini map   F2 fly camera   F3 gizmos   F4 mirror quality   M on-screen mirror   K hide steering wheel";

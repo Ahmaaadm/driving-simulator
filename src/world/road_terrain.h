@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include <godot_cpp/classes/material.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/variant/packed_vector4_array.hpp>
 
@@ -78,6 +79,8 @@ private:
 	double tree_clearance = 12.0;
 	double tree_collision_distance = 60.0;
 	int seed = 7;
+	double valley_floor = 0.0; // the road's mean height, for the ground's colours
+	void _build_far_range(godot::Node3D *p_root, const godot::Ref<godot::Material> &p_material);
 	godot::PackedVector4Array peaks;
 
 	// Road centre line (local xz + height) in buckets for fast nearest searches.

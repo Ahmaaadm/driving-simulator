@@ -10,14 +10,13 @@
 // throttle, an idle speed, a starter motor that cranks while the key is held at START (it
 // catches after CRANK_SECONDS), and stalling (only when the player works the clutch).
 // Gearbox: automatic (selector N / D: N key, then E or a gear key for Drive), manual
-// sequential (shift up/down) or H-pattern (pick a gear directly); both manuals need the
-// clutch pedal to change gear and pull away unless auto-clutch is on. Gear -1 = reverse, 0 = neutral.
+// (shift up / down with E / Q); it needs the clutch pedal to change gear and pull away unless
+// the automatic clutch is on. Gear -1 = reverse, 0 = neutral.
 class Drivetrain {
 public:
 	enum Mode {
 		MODE_AUTOMATIC,
 		MODE_SEQUENTIAL,
-		MODE_H_PATTERN,
 	};
 
 	struct Controls {
@@ -25,7 +24,7 @@ public:
 		double clutch = 0.0; // 0..1, 1 = pedal fully down (disengaged)
 		bool shift_up = false; // pressed this step
 		bool shift_down = false;
-		int select_gear = INT32_MIN; // H-pattern: gear picked this step, INT32_MIN = none
+		int select_gear = INT32_MIN; // a gear picked this step (automatic: hold it; 0 = neutral), INT32_MIN = none
 		bool want_reverse = false; // automatic: the car wants to back up
 	};
 
@@ -75,7 +74,7 @@ public:
 
 	// Settings.
 	Mode mode = MODE_AUTOMATIC;
-	bool auto_clutch = true;
+	bool auto_clutch = false; // the player works the clutch (an assist in the settings)
 	double torque_scale = 1.0; // drive modes: > 1 for a livelier engine
 	bool sport_shifting = false; // automatic holds gears longer
 
@@ -83,9 +82,9 @@ public:
 	// p_wheel_rpm: signed rpm of the driven wheels (+ = rolling forward).
 	double update(double p_delta, const Controls &p_controls, double p_wheel_rpm, double p_wheel_radius);
 
-	// Changes gearbox type: an H-pattern starts in neutral, the others keep driving in gear.
+	// Changes gearbox type: the manual with the player's clutch starts in neutral.
 	void set_mode(Mode p_mode);
-	// Back to the starting gear (respawn): neutral for the H-pattern, first otherwise.
+	// Back to the starting gear (respawn): neutral with the player's clutch, first otherwise.
 	void reset_gear();
 	// Neutral in every mode (the automatic's selector goes to N): parked with the engine off.
 	void select_neutral();
@@ -186,6 +185,7 @@ private:
 	double judder = 0.0;
 	double boost = 0.0; // 0..1
 	double lug_time = 0.0; // s a diesel has been held below its stall speed
+	double release_clock = 10.0; // s since the clutch was last pressed
 	double fuel_rate = 0.0;
 	bool starved = false;
 	double starve_time = 0.0;

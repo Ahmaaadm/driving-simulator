@@ -158,10 +158,10 @@ void CarDetails::_refresh_sliders() {
 	}
 	String drive = front_driven && rear_driven ? vformat("all-wheel drive (%d %% front)", int(Math::round(car->get_front_drive_share() * 100.0)))
 											   : (front_driven ? String("front-wheel drive") : String("rear-wheel drive"));
-	const char *gearbox_modes[] = { "automatic", "sequential manual", "H-pattern manual" };
+	const char *gearbox_modes[] = { "automatic", "manual" };
 	specs->set_text(vformat(String::utf8("%s engine · %d kW (%d hp) at %d rpm · %d N·m at %d rpm · redline %d\n%s · %d gears (%s now) · %d kg (%d kg with fuel and load) · %d L tank · %d km on the clock"),
 			car->get_diesel() ? "Diesel" : "Petrol", int(peak_power), int(peak_power * 1.341), int(power_rpm), int(peak_torque), int(torque_rpm), int(car->get_redline_rpm()),
-			drive, car->get_gear_ratios().size(), gearbox_modes[Math::clamp(int(car->get_gearbox_mode()), 0, 2)],
+			drive, car->get_gear_ratios().size(), gearbox_modes[Math::clamp(int(car->get_gearbox_mode()), 0, 1)],
 			int(car->get_mass() - car->get_load_mass()), int(car->get_mass()), int(car->get_tank_size()), int(car->get_odometer_km())));
 }
 

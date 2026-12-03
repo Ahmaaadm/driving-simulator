@@ -11,6 +11,7 @@
 #include <godot_cpp/core/math.hpp>
 
 #include "camera/fpv_camera.h"
+#include "ui/loading_screen.h"
 #include "cockpit/car_radio.h"
 #include "core/settings.h"
 #include "ui/controls_help.h"
@@ -86,21 +87,29 @@ const Step STEPS[] = {
 };
 constexpr int STEP_COUNT = sizeof(STEPS) / sizeof(STEPS[0]);
 
-// The optional second course: a manual gearbox (the AE92's 5-speed), clutch and gears only.
+// The manual course (the Saveiro's 5-speed): the clutch and the gears, then the same controls
+// as the automatic course.
 const Step MANUAL_STEPS[] = {
-	{ "The manual gearbox", "This is the Toyota Corolla AE92: a 5-speed manual, worked by you. The gear lever has the classic H pattern: 1 2 3 4 5 and reverse; the middle is neutral.", "", TASK_NONE, "GearLever" },
+	{ "The manual gearbox", "This is the Volkswagen Saveiro: a 5-speed manual, worked by you with the clutch. {shift_up} changes up a gear, {shift_down} changes down; from neutral, {shift_down} goes into reverse. {gear_neutral} is neutral at any time.", "", TASK_NONE, "GearLever" },
 	{ "Your seat", "A different car: set your driving position again. {seat_up} / {seat_down} raise and lower the seat, {seat_forward} / {seat_back} move it forward and back, {fov_up} / {fov_down} widen or narrow the view. You should see the road well ahead and the instruments. It is saved for each car.", "Adjust the seat height ({seat_up} / {seat_down}) and the view ({fov_up} / {fov_down}).", TASK_SEAT, "" },
 	{ "The clutch", "The clutch ({clutch}) disconnects the engine from the wheels. Press it before every gear change and to stop without stalling; let it up slowly to move off. (The automatic clutch is off for this lesson.)", "", TASK_NONE, "ClutchPedal" },
 	{ "Start the engine", "In neutral, with the clutch down, start it as before.", "Hold {clutch}, press {engine_toggle} for ON, then hold {engine_toggle} until the engine runs.", TASK_ENGINE, "" },
-	{ "First gear", "Clutch down, then select the gear: the keys {gear_1} to {gear_6} pick a gear directly, {gear_reverse} is reverse and {gear_neutral} neutral. Without the clutch the gears grind.", "Hold {clutch} and press {gear_1}.", TASK_GEAR_1, "GearLever" },
-	{ "Moving off", "The hard part. Hold {throttle} for revs, then let go of {clutch}: the pedal comes up in under a second and the car pulls away as it bites: balance it with the throttle. Let go of the clutch before the throttle and it snaps up: the engine stalls (then: clutch down, start again).", "Hold {throttle}, let go of {clutch}, and move off to 10 km/h.", TASK_MOVE_OFF, "" },
-	{ "Second gear", "At about 2,500 rpm: clutch down, lift off the throttle, next gear, clutch up, throttle again.", "Change up to {gear_2} and drive at 15 km/h.", TASK_GEAR_2, "" },
-	{ "Third gear", "The same again. Short-shifting early saves fuel; holding a gear longer gives more pull.", "Change up to {gear_3} and drive at 30 km/h.", TASK_GEAR_3, "" },
+	{ "First gear", "Clutch down, then change up from neutral into first. Without the clutch the gears grind and won't go in.", "Hold {clutch} and press {shift_up}.", TASK_GEAR_1, "GearLever" },
+	{ "Moving off", "The hard part. Hold {throttle} for revs, then let the clutch up gently: tap {clutch} again to keep it slipping until the car is rolling, balancing it with the throttle. Let it up in one go and the engine stalls (then: clutch down, start again).", "Hold {throttle}, ease off {clutch}, and move off to 10 km/h.", TASK_MOVE_OFF, "" },
+	{ "Second gear", "At about 2,500 rpm: clutch down, lift off the throttle, next gear, clutch up, throttle again.", "Clutch down, {shift_up} for second, and drive at 15 km/h.", TASK_GEAR_2, "" },
+	{ "Third gear", "The same again. Short-shifting early saves fuel; holding a gear longer gives more pull.", "Clutch down, {shift_up} for third, and drive at 30 km/h.", TASK_GEAR_3, "" },
 	{ "Slowing down", "Brake with {brake}. Before the car stops, press the clutch, or the engine stalls. Changing down on the way gives engine braking.", "Brake to a stop without stalling.", TASK_STOP_RUNNING, "" },
-	{ "Neutral", "Stopped for a while? Neutral ({gear_neutral}) lets you take your foot off the clutch.", "Select neutral.", TASK_NEUTRAL, "GearLever" },
-	{ "Reverse", "Only when stopped: clutch down, {gear_reverse} for reverse.", "Hold {clutch} and press {gear_reverse}.", TASK_REVERSE_GEAR, "GearLever" },
+	{ "Neutral", "Stopped for a while? Neutral lets you take your foot off the clutch: {gear_neutral}, or {shift_down} down through the gears.", "Select neutral.", TASK_NEUTRAL, "GearLever" },
+	{ "Reverse", "Only when stopped: clutch down, and from neutral {shift_down} goes into reverse.", "Hold {clutch} and press {shift_down} in neutral.", TASK_REVERSE_GEAR, "GearLever" },
 	{ "Backing up", "Let the clutch up gently, as when moving off.", "Back up a little.", TASK_REVERSE_MOVE, "" },
-	{ "Good to know", "Stalled: clutch down and start again. Flat battery: second gear, clutch down, {push_car} to push, clutch up at walking pace. For an easier manual: Esc, Assists: Manual (E / Q) with the automatic clutch on.", "", TASK_NONE, "" },
+	{ "Indicators", "Signal before every turn: {indicator_left} left, {indicator_right} right, {hazards} for the hazard lights.", "Switch an indicator on.", TASK_INDICATE, "SteeringWheel" },
+	{ "Lights", "{lights} switches the headlights on and off, {high_beam} the high beam.", "Switch the headlights on.", TASK_LIGHTS, "" },
+	{ "Wipers", "{wipers} steps the wipers through off, intermittent, normal and fast.", "Switch the wipers on.", TASK_WIPERS, "" },
+	{ "Mirrors", "Set your mirrors before you drive. {mirror_adjust} picks the driver's mirror, then the passenger's, then the rear-view; the mouse aims it; {mirror_adjust} until done.", "Press {mirror_adjust} to start adjusting.", TASK_MIRRORS, "MirrorLeftCut" },
+	{ "The radio", "{radio_power} turns the radio on, {radio_previous} / {radio_next} change song, {radio_volume_down} / {radio_volume_up} the volume, {radio_focus} looks at it up close. Add your own music in the menu.", "Switch the radio on.", TASK_RADIO, "CarRadio" },
+	{ "Views", "{change_view} switches between the cockpit and the outside view. {look_back} looks back, {look_left} / {look_right} left and right. Reversing turns the view round by itself.", "Press {change_view} for the outside view.", TASK_VIEW, "" },
+	{ "Your car", "{car_details} shows the car's condition: oil, coolant, fuel, battery, tyres. {car_tips} shows the car's tips. Esc pauses: settings, maps, scenarios.", "", TASK_NONE, "" },
+	{ "Good to know", "Stalled: clutch down and start again. Flat battery: second gear, clutch down, {push_car} to push, clutch up at walking pace. For an easier manual, {drive_mode} switches on the automatic clutch.", "", TASK_NONE, "" },
 	{ "Done", "You can drive a manual. Enjoy it!", "", TASK_NONE, "" },
 };
 constexpr int MANUAL_COUNT = sizeof(MANUAL_STEPS) / sizeof(MANUAL_STEPS[0]);
@@ -144,7 +153,8 @@ CarController *Tutorial::_car() const {
 
 void Tutorial::_ready() {
 	_build_ui();
-	call_deferred("start"); // after the Garage has its car
+	// The course the player chose in the menu (automatic unless they picked the manual).
+	call_deferred(String(settings::load("tutorial", "course", "automatic")) == "manual" ? "start_manual" : "start"); // after the Garage has its car
 }
 
 void Tutorial::start() {
@@ -156,20 +166,20 @@ void Tutorial::start_manual() {
 }
 
 void Tutorial::_begin(bool p_manual) {
-	// The course's car (the Land Cruiser; the AE92 for the manual), engine off, at the start.
+	// The course's car (the Land Cruiser; the Saveiro for the manual), engine off, at the start.
 	manual = p_manual;
 	if (Garage *g = Object::cast_to<Garage>(get_node_or_null(garage))) {
 		const PackedStringArray names = g->get_car_names();
 		for (int i = 0; i < names.size(); i++) {
-			if (names[i].contains(manual ? "AE92" : "Land Cruiser")) {
+			if (names[i].contains(manual ? "Saveiro" : "Land Cruiser")) {
 				g->select(i);
 			}
 		}
 	}
 	if (CarController *car = _car()) {
 		if (manual) {
-			car->set_gearbox_mode(Drivetrain::MODE_H_PATTERN);
-			car->set_auto_clutch(false);
+			car->set_auto_clutch(false); // first: with the player's clutch the gearbox starts in neutral
+			car->set_gearbox_mode(Drivetrain::MODE_SEQUENTIAL);
 		}
 		car->set_engine_running(false);
 		car->teleport_to_start();
@@ -401,7 +411,8 @@ void Tutorial::finish(bool p_drive_on) {
 	if (FPVCamera *camera = Object::cast_to<FPVCamera>(get_tree()->get_root()->find_child("FPVCamera", true, false))) {
 		camera->clear_look();
 	}
-	get_tree()->change_scene_to_file(p_drive_on ? "res://scenes/highlands.tscn" : "res://scenes/main_menu.tscn");
+	// Through the loading screen: loading the Highlands at once froze the game for seconds.
+	LoadingScreen::change_scene(get_tree(), p_drive_on ? "res://scenes/highlands.tscn" : "res://scenes/main_menu.tscn", p_drive_on ? "Highlands" : "Main menu");
 }
 
 void Tutorial::_unhandled_input(const Ref<InputEvent> &p_event) {

@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://cars/e320.tscn" id="6_e320"]
 [ext_resource type="PackedScene" path="res://cars/lc250.tscn" id="7_lc250"]
 [ext_resource type="PackedScene" path="res://cars/w212.tscn" id="8_w212"]
+[ext_resource type="PackedScene" path="res://cars/saveiro.tscn" id="20_saveiro"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_main"]
 sky_horizon_color = Color(0.66, 0.72, 0.8, 1)
@@ -198,14 +199,14 @@ position = Vector3(-1370.2, 0, 1778.1)
 road = NodePath("../Road")
 size = 5000.0
 cell = 6.0
-hill_height = 45.0
+hill_height = 55.0
 tree_count = 36000
 peaks = PackedVector4Array(-1269.7, 1599.8, 298.0, 330.0, -1023.3, 1057.2, 141.4, 620.0)
 
 [node name="Garage" type="Garage" parent="."]
 spawn_node = NodePath("../Road")
-cars = [ExtResource("2_car"), ExtResource("4_rosa"), ExtResource("5_wagon"), ExtResource("6_e320"), ExtResource("7_lc250"), ExtResource("8_w212")]
-car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)")
+cars = [ExtResource("2_car"), ExtResource("4_rosa"), ExtResource("5_wagon"), ExtResource("6_e320"), ExtResource("7_lc250"), ExtResource("8_w212"), ExtResource("20_saveiro")]
+car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)", "Volkswagen Saveiro Robust (1.6 MSI pickup, 5-speed manual)")
 users = Array[NodePath]([NodePath("../HUD/DebugHud"), NodePath("../HUD/StatusHint"), NodePath("../HUD/Speedometer"), NodePath("../HUD/MiniMap"), NodePath("../HUD/GMeter"), NodePath("../HUD/DrivingScore"), NodePath("../WheelGizmos"), NodePath("../GameMenu")])
 chase_camera = NodePath("../ChaseCamera")
 fpv_camera = NodePath("../FPVCamera")

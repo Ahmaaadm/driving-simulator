@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/http_request.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/label.hpp>
@@ -47,7 +48,8 @@ public:
 	godot::String get_music() const { return music; }
 
 	void drive(); // load the chosen map
-	void tutorial(); // load the tutorial
+	void tutorial(); // ask automatic or manual, then load the tutorial
+	void start_tutorial(bool p_manual);
 	void select_car(int p_index);
 	void select_map(int p_index);
 
@@ -71,6 +73,21 @@ private:
 	void _update_specs();
 	void _on_volume(double p_value, const godot::String &p_bus);
 	void _on_quit();
+	// Is there a newer release on GitHub? Asked once at start; a banner offers the download.
+	void _check_for_update();
+	void _on_release_checked(int p_result, int p_code, const godot::PackedStringArray &p_headers, const godot::PackedByteArray &p_body);
+	void _open_release();
+	// Windows: the new version's installer, downloaded in the game, then run silently over the
+	// old one (it restarts the game); the leftover installer is cleared on the next start.
+	void _on_installer_downloaded(int p_result, int p_code, const godot::PackedStringArray &p_headers, const godot::PackedByteArray &p_body);
+	void _clear_old_update();
+	godot::Control *update_banner = nullptr;
+	godot::Label *update_label = nullptr;
+	godot::Button *update_button = nullptr;
+	godot::String release_url;
+	godot::String installer_url;
+	godot::String latest_version;
+	godot::HTTPRequest *installer_download = nullptr;
 	void _load(const godot::String &p_scene, const godot::String &p_title);
 	godot::Button *_menu_button(godot::VBoxContainer *p_parent, const godot::String &p_text, bool p_main = false);
 	void _step_car(int p_step) { select_car((car + p_step + int(car_scenes.size())) % godot::Math::max(1, int(car_scenes.size()))); }
@@ -126,4 +143,6 @@ private:
 	godot::Control *about = nullptr; // first launch: what the game is and who made it
 	godot::Button *about_button = nullptr;
 	void _close_about();
+	godot::Control *course_choice = nullptr; // the tutorial: automatic (Land Cruiser) or manual (Saveiro)
+	godot::Button *course_button = nullptr;
 };

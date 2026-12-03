@@ -27,6 +27,9 @@
 #include "cockpit/warning_light.h"
 #include "ui/debug_hud.h"
 #include "ui/driving_score.h"
+#include "ui/drive_mode_notice.h"
+#include "ui/loading_screen.h"
+#include "world/traffic_light.h"
 #include "vehicle/exhaust_smoke.h"
 #include "ui/g_meter.h"
 #include "ui/game_menu.h"
@@ -91,6 +94,9 @@ void initialize_driving_sim_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_RUNTIME_CLASS(MirrorAdjuster);
 	GDREGISTER_RUNTIME_CLASS(CarTips);
 	GDREGISTER_RUNTIME_CLASS(DrivingScore);
+	GDREGISTER_RUNTIME_CLASS(DriveModeNotice);
+	GDREGISTER_RUNTIME_CLASS(LoadingScreen);
+	GDREGISTER_RUNTIME_CLASS(TrafficLight);
 	GDREGISTER_RUNTIME_CLASS(ExhaustSmoke);
 	GDREGISTER_RUNTIME_CLASS(Tutorial);
 	GDREGISTER_RUNTIME_CLASS(CarDetails);

@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://g21n3egjgb1r"
+path="res://.godot/imported/Nassif Zeytoun & @abuwardmusic - Kazdoura [Official Video] (2025) ناصيف زيتون و أبو ورد - كزدورة.mp3-55363c3070009e38a0418e760d3cb070.mp3str"
+
+[deps]
+
+source_file="res://audio/radio/Nassif Zeytoun & @abuwardmusic - Kazdoura [Official Video] (2025) ناصيف زيتون و أبو ورد - كزدورة.mp3"
+dest_files=["res://.godot/imported/Nassif Zeytoun & @abuwardmusic - Kazdoura [Official Video] (2025) ناصيف زيتون و أبو ورد - كزدورة.mp3-55363c3070009e38a0418e760d3cb070.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

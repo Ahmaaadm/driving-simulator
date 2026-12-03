@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unordered_map>
+
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
@@ -45,6 +47,7 @@ private:
 		LUGGING,
 		OVERHEAT,
 		FUEL,
+		RED_LIGHT,
 		MISTAKE_COUNT,
 	};
 
@@ -77,6 +80,7 @@ private:
 	int streak = 0;
 	double stop_from = 0.0; // the speed a stop began from (km/h), 0 when not stopping cleanly
 	bool harsh_since_stop = false;
+	std::unordered_map<uint64_t, double> stop_line_side; // traffic light -> where the car was against its stop line
 
 	godot::Label *score_label = nullptr;
 	godot::Label *best_label = nullptr;

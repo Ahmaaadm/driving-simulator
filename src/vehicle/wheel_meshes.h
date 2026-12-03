@@ -21,6 +21,10 @@ public:
 	godot::Vector3 get_hub() const { return hub; }
 	void set_search_radius(double p_value) { search_radius = p_value; }
 	double get_search_radius() const { return search_radius; }
+	// The model's wheel is modelled steered (or off-centre): turn it straight and centre it on
+	// the axle at load, or it wobbles as it spins.
+	void set_straighten(bool p_value) { straighten = p_value; }
+	bool get_straighten() const { return straighten; }
 
 protected:
 	static void _bind_methods();
@@ -31,4 +35,6 @@ private:
 	NodeRef<godot::Node3D> model_ref;
 	godot::Vector3 hub;
 	double search_radius = 0.12; // m
+	bool straighten = false;
+	void _straighten(godot::Node3D *p_pivot);
 };

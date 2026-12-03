@@ -11,6 +11,8 @@
 // `axis` is in car space (+X left, +Y up, +Z forward) and points from the wheel toward the
 // driver, along the steering column; steering left turns the wheel counter-clockwise as the
 // driver sees it. The toggle_steering_wheel action (K) hides it, for players with a real wheel.
+// Driving straight, the wheel also makes the small left / right corrections a real driver's
+// hands do (looks only: the car's steering isn't touched). Setting cockpit/steering_corrections.
 class SteeringWheelRotator : public godot::Node3D {
 	GDCLASS(SteeringWheelRotator, godot::Node3D)
 
@@ -37,4 +39,12 @@ private:
 	godot::Vector3 axis = godot::Vector3(0, 0.34, -0.94);
 
 	PartRotator rotator;
+
+	// The hands' small corrections on a straight: where they're heading, where they are, how fast.
+	bool corrections = true;
+	double correction_target = 0.0, correction = 0.0, correction_rate = 0.0;
+	double correction_hold = 0.0; // s until a new target
+	uint32_t correction_seed = 12345;
+	double _random(); // -1..1
+	double _correction(const class CarController *p_car, double p_delta);
 };

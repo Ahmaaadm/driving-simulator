@@ -1,0 +1,593 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://models/saveiro/scene.gltf" id="1_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(1.68, 0.68, 4.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cabin"]
+size = Vector3(1.34, 0.46, 1.3)
+
+[sub_resource type="QuadMesh" id="QuadMesh_cluster"]
+size = Vector2(0.29, 0.112)
+
+[sub_resource type="StandardMaterial3D" id="Material_cluster"]
+albedo_color = Color(0.012, 0.012, 0.015, 1)
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="BoxMesh_needle"]
+size = Vector3(0.0022, 0.04, 0.0012)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hub"]
+top_radius = 0.0045
+bottom_radius = 0.0045
+height = 0.003
+
+[sub_resource type="StandardMaterial3D" id="Material_needle"]
+albedo_color = Color(1, 0.12, 0.08, 1)
+emission_enabled = true
+emission = Color(1, 0.1, 0.06, 1)
+emission_energy_multiplier = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Material_hub"]
+albedo_color = Color(0.05, 0.05, 0.05, 1)
+roughness = 0.4
+
+[node name="Saveiro" type="CarController"]
+mass = 1100.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.54, 0.28)
+continuous_cd = true
+linear_damp_mode = 1
+angular_damp_mode = 1
+angular_damp = 0.05
+idle_rpm = 850.0
+warmup_rpm = 1300.0
+redline_rpm = 6250.0
+engine_inertia = 0.13
+engine_shake = 0.15
+shift_time = 0.35
+torque_curve = PackedVector2Array(1000, 112, 2000, 135, 3000, 150, 4000, 161, 5000, 156, 5750, 140, 6250, 122)
+gear_ratios = PackedFloat64Array(3.29, 2.08, 1.45, 1.04, 0.72)
+reverse_ratio = 3.14
+final_drive = 2.78
+max_brake_force = 11500.0
+handbrake_force = 6000.0
+max_steer_angle = 35.0
+spring_rate = 30000.0
+damper_bump = 2900.0
+damper_rebound = 3800.0
+anti_roll_front = 12000.0
+anti_roll_rear = 4000.0
+drag_coefficient = 0.36
+frontal_area = 2.05
+rear_grip = 1.12
+wheel_inertia = 0.9
+brake_mass = 5.0
+radiator = 320.0
+tank_size = 55.0
+tyre_pressure = 2.2
+seats = 2
+cargo_capacity = 715.0
+oil_capacity = 4.0
+
+[node name="Model" parent="." instance=ExtResource("1_model")]
+transform = Transform3D(100, 0, 0, 0, 100, 0, 0, 0, 100, 0, 0, 0)
+
+[node name="BodyCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.62, -0.04)
+shape = SubResource("BoxShape3D_body")
+
+[node name="CabinCollision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 1.19, 0.2)
+shape = SubResource("BoxShape3D_cabin")
+
+[node name="SteeringWheel" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3343, 0.9192, 0.5156)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/INT STEERING WHEEL/Int SW#Leather Rough/Int SW#Leather Rough_Leaather_R_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/INT STEERING WHEEL/Int SW#Leather Smooth/Int SW#Leather Smooth_Leather_S_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/INT STEERING WHEEL/Int SW#Material Atlas/Int SW#Material Atlas_Atlas_0")])
+cut_box = AABB(0.119, 0.704, 0.476, 0.430, 0.430, 0.170)
+cut_tilt = Vector3(24.7, 0, 0)
+
+[node name="SteeringWheelRotator" type="SteeringWheelRotator" parent="SteeringWheel"]
+lock_degrees = 1080.0
+axis = Vector3(0.005, 0.418, -0.908)
+
+[node name="MirrorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT DOORS/EXT DOOR FL/Ext Door FL#Material Atlas/Ext Door FL#Material Atlas_Atlas_0")])
+cut_box = AABB(0.784, 0.949, 0.712, 0.162, 0.106, 0.005)
+cut_tilt = Vector3(3.7, 15.1, 0)
+
+[node name="CarMirror" type="CarMirror" parent="MirrorLeftCut"]
+fov = 18.0
+
+[node name="MirrorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT DOORS/EXT DOOR FR/Ext Door FR#Material Atlas/Ext Door FR#Material Atlas_Atlas_0")])
+cut_box = AABB(-0.936, 0.950, 0.683, 0.192, 0.106, 0.013)
+cut_tilt = Vector3(3.2, -23.3, 0)
+
+[node name="CarMirror" type="CarMirror" parent="MirrorRightCut"]
+fov = 18.0
+
+[node name="RearViewMirrorCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Material Atlas/Int#Material Atlas_Atlas_0")])
+cut_box = AABB(-0.105, 1.215, 0.572, 0.210, 0.073, 0.014)
+
+[node name="CarMirror" type="CarMirror" parent="RearViewMirrorCut"]
+fov = 12.0
+
+[node name="LowBeamLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Headlight#Bulbs/Ext Headlight#Bulbs_bulbs_0")])
+cut_box = AABB(0.500, 0.600, 1.700, 0.260, 0.200, 0.300)
+
+[node name="HighBeamLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Headlight#Glow DRL/Ext Headlight#Glow DRL_Chrome_Glow_0")])
+cut_box = AABB(0.500, 0.600, 1.700, 0.260, 0.200, 0.300)
+
+[node name="FrontIndicatorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Headlight#Glass Orange/Ext Headlight#Glass Orange_orange_0")])
+cut_box = AABB(0.360, 0.680, 1.900, 0.140, 0.080, 0.100)
+
+[node name="TailLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Tailights#Glow Red/Tailights#Glow Red_emiss_0")])
+cut_box = AABB(0.600, 0.820, -2.200, 0.190, 0.180, 0.250)
+
+[node name="ReverseLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Tailights#Chrome Squares AR/Tailights#Chrome Squares AR_SQ_Chrome_0")])
+cut_box = AABB(0.600, 0.720, -2.200, 0.090, 0.100, 0.250)
+
+[node name="RearIndicatorLeftCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Tailights#Chrome Squares AR/Tailights#Chrome Squares AR_SQ_Chrome_0")])
+cut_box = AABB(0.690, 0.720, -2.200, 0.100, 0.100, 0.250)
+
+[node name="LowBeamRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Headlight#Bulbs/Ext Headlight#Bulbs_bulbs_0")])
+cut_box = AABB(-0.760, 0.600, 1.700, 0.260, 0.200, 0.300)
+
+[node name="HighBeamRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Headlight#Glow DRL/Ext Headlight#Glow DRL_Chrome_Glow_0")])
+cut_box = AABB(-0.760, 0.600, 1.700, 0.260, 0.200, 0.300)
+
+[node name="FrontIndicatorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Headlight#Glass Orange/Ext Headlight#Glass Orange_orange_0")])
+cut_box = AABB(-0.500, 0.680, 1.900, 0.140, 0.080, 0.100)
+
+[node name="TailRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Tailights#Glow Red/Tailights#Glow Red_emiss_0")])
+cut_box = AABB(-0.790, 0.820, -2.200, 0.190, 0.180, 0.250)
+
+[node name="ReverseRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Tailights#Chrome Squares AR/Tailights#Chrome Squares AR_SQ_Chrome_0")])
+cut_box = AABB(-0.690, 0.720, -2.200, 0.090, 0.100, 0.250)
+
+[node name="RearIndicatorRightCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Tailights#Chrome Squares AR/Tailights#Chrome Squares AR_SQ_Chrome_0")])
+cut_box = AABB(-0.790, 0.720, -2.200, 0.100, 0.100, 0.250)
+
+[node name="HeadlightLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.63, 0.7, 1.85)
+kind = 0
+parts = Array[NodePath]([NodePath("../LowBeamLeftCut/Piece"), NodePath("../LowBeamRightCut/Piece")])
+cast = 1
+light_range = 55.0
+light_energy = 3.6
+spot_angle = 32.0
+direction = Vector3(0, -0.06, 1)
+shadows = true
+color = Color(1, 0.94, 0.82, 1)
+glow = 3.0
+
+[node name="HeadlightRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.63, 0.7, 1.85)
+kind = 0
+cast = 1
+light_range = 55.0
+light_energy = 3.6
+spot_angle = 32.0
+direction = Vector3(0, -0.06, 1)
+shadows = true
+color = Color(1, 0.94, 0.82, 1)
+
+[node name="HighBeam" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 1.95)
+kind = 1
+parts = Array[NodePath]([NodePath("../HighBeamLeftCut/Piece"), NodePath("../HighBeamRightCut/Piece")])
+cast = 1
+light_range = 130.0
+light_energy = 5.5
+spot_angle = 20.0
+direction = Vector3(0, -0.015, 1)
+color = Color(1, 0.95, 0.85, 1)
+glow = 3.0
+
+[node name="TailBrakeLights" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -2.15)
+kind = 2
+parts = Array[NodePath]([NodePath("../TailLeftCut/Piece"), NodePath("../TailRightCut/Piece")])
+color = Color(1, 0.06, 0.03, 1)
+glow = 5.0
+cast = 2
+light_range = 2.8
+light_energy = 1.2
+
+[node name="ReverseLights" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.77, -2.15)
+kind = 4
+parts = Array[NodePath]([NodePath("../ReverseLeftCut/Piece"), NodePath("../ReverseRightCut/Piece")])
+color = Color(1, 1, 0.95, 1)
+glow = 4.0
+cast = 1
+direction = Vector3(0, -0.3, -1)
+light_range = 10.0
+light_energy = 1.6
+spot_angle = 55.0
+
+[node name="FrontIndicatorLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.43, 0.72, 1.96)
+kind = 5
+parts = Array[NodePath]([NodePath("../FrontIndicatorLeftCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 1.0
+
+[node name="RearIndicatorLeft" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.74, 0.77, -2.13)
+kind = 5
+parts = Array[NodePath]([NodePath("../RearIndicatorLeftCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 0.9
+
+[node name="FrontIndicatorRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.43, 0.72, 1.96)
+kind = 6
+parts = Array[NodePath]([NodePath("../FrontIndicatorRightCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 1.0
+
+[node name="RearIndicatorRight" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.74, 0.77, -2.13)
+kind = 6
+parts = Array[NodePath]([NodePath("../RearIndicatorRightCut/Piece")])
+color = Color(1, 0.55, 0.05, 1)
+glow = 6.0
+cast = 2
+light_range = 1.4
+light_energy = 0.9
+
+[node name="BonnetCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, 1.235)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Body#Car Paint/Ext Body#Car Paint_CarPaint_0")])
+cut_box = AABB(-0.665, 0.700, 1.235, 1.330, 0.360, 0.485)
+
+[node name="BonnetNoseCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, 1.235)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/Ext Body#Car Paint/Ext Body#Car Paint_CarPaint_0")])
+cut_box = AABB(-0.590, 0.700, 1.720, 1.180, 0.360, 0.410)
+
+[node name="DriverDoor" type="CarOpening" parent="."]
+kind = 4
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT DOORS/EXT DOOR FL/Ext Door FL#Car Paint/Ext Door FL#Car Paint_CarPaint_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT DOORS/EXT DOOR FL/Ext Door FL#Material Atlas/Ext Door FL#Material Atlas_Atlas_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FL/Int Door FL#Accent 2/Int Door FL#Accent 2_TF_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FL/Int Door FL#Leather Rough/Int Door FL#Leather Rough_Leaather_R_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FL/Int Door FL#Material Atlas/Int Door FL#Material Atlas_Atlas_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FL/Int Door FL#Sound A/Int Door FL#Sound A_Sound_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FL/Int Door FL#Sound B/Int Door FL#Sound B_Sound_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT BODY/EXT DOOR LIMITER FL/Ext Door Limiter FL#Material Atlas/Ext Door Limiter FL#Material Atlas_Atlas_0"), NodePath("../MirrorLeftCut")])
+pivot = Vector3(0.79, 0.8, 0.95)
+axis = Vector3(0, 1, 0)
+angle = -64.0
+
+[node name="DriverWindow" type="CarOpening" parent="."]
+kind = 0
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT DOORS/EXT DOOR FL/Ext Door FL Window#Glass Windows/Ext Door FL Window#Glass Windows_windows_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FL/Int Door FL Window#Glass Windows/Int Door FL Window#Glass Windows_windows_0")])
+follow = NodePath("../DriverDoor")
+slide = Vector3(0.02, -0.42, 0)
+
+[node name="PassengerWindow" type="CarOpening" parent="."]
+kind = 1
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT DOORS/EXT DOOR FR/Ext Door FR Window#Glass Windows/Ext Door FR Window#Glass Windows_windows_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT DOORS/INT DOOR FR/Int Door FR Window#Glass Windows/Int Door FR Window#Glass Windows_windows_0")])
+slide = Vector3(-0.02, -0.42, 0)
+
+[node name="Bonnet" type="CarOpening" parent="."]
+kind = 2
+parts = Array[NodePath]([NodePath("../BonnetCut/Piece"), NodePath("../BonnetNoseCut/Piece")])
+pivot = Vector3(0, 0.975, 1.235)
+axis = Vector3(1, 0, 0)
+angle = -52.0
+
+[node name="Trunk" type="CarOpening" parent="."]
+kind = 3
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT TRUNK/EXT TRUNK LID/Ext Trunk Lid#Car Paint/Ext Trunk Lid#Car Paint_CarPaint_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT TRUNK/EXT TRUNK LID/Ext Trunk Lid#Material Atlas/Ext Trunk Lid#Material Atlas_Atlas_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT TRUNK/EXT TRUNK LID/Ext Trunk Lid#Plastic Raw/Ext Trunk Lid#Plastic Raw_plasatic_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/EXTERIOR/EXT TRUNK/EXT TRUNK LID/Ext Trunk#Glow DRL/Ext Trunk#Glow DRL_Chrome_Glow_0")])
+pivot = Vector3(0, 0.53, -2.18)
+axis = Vector3(1, 0, 0)
+angle = -88.0
+
+[node name="LeverCut" type="PartCutter" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.007, 0.47, 0.447)
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Material Atlas/Int#Material Atlas_Atlas_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Leather Rough/Int#Leather Rough_Leaather_R_0")])
+cut_box = AABB(-0.045, 0.598, 0.400, 0.078, 0.102, 0.095)
+
+[node name="BootCut" type="PartCutter" parent="."]
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Leather Smooth/Int#Leather Smooth_Leather_S_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Stitching/Int#Stitching_st_0")])
+cut_box = AABB(-0.075, 0.480, 0.360, 0.150, 0.145, 0.190)
+
+[node name="GearLever" type="GearLever" parent="."]
+parts = Array[NodePath]([NodePath("../LeverCut/Piece"), NodePath("../LeverCut/Piece2")])
+pivot = Vector3(-0.007, 0.47, 0.447)
+pattern = "1,3,5/2,4,R"
+side_angle = 9.0
+throw_angle = 12.0
+flex_parts = Array[NodePath]([NodePath("../BootCut")])
+flex_bottom = 0.505
+flex_top = 0.61
+
+[node name="HandbrakeLever" type="PedalMover" parent="."]
+source = 3
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Leather Rough/Int#Leather Rough_Leaather_R_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Material Atlas/Int#Material Atlas_Atlas_0")])
+cut_box = AABB(-0.037, 0.402, 0.180, 0.074, 0.118, 0.205)
+pivot = Vector3(0, 0.405, 0.17)
+travel = -16.0
+
+[node name="ClutchPedal" type="PedalMover" parent="."]
+source = 2
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Pedal/Int#Pedal_pedal_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Material Atlas/Int#Material Atlas_Atlas_0")])
+cut_box = AABB(0.335, 0.380, 0.930, 0.070, 0.150, 0.080)
+pivot = Vector3(0.37, 0.74, 0.97)
+travel = -24.0
+
+[node name="BrakePedal" type="PedalMover" parent="."]
+source = 1
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Pedal/Int#Pedal_pedal_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Material Atlas/Int#Material Atlas_Atlas_0")])
+cut_box = AABB(0.225, 0.380, 0.940, 0.070, 0.150, 0.070)
+pivot = Vector3(0.26, 0.74, 0.97)
+travel = -18.0
+
+[node name="ThrottlePedal" type="PedalMover" parent="."]
+source = 0
+parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Pedal/Int#Pedal_pedal_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_22R_fbx/RootNode/INTERIOR/INT BODY/Int#Material Atlas/Int#Material Atlas_Atlas_0")])
+cut_box = AABB(0.115, 0.385, 0.980, 0.063, 0.095, 0.095)
+pivot = Vector3(0.146, 0.74, 1.02)
+travel = -13.0
+
+[node name="Cluster" type="Node3D" parent="."]
+position = Vector3(0.3335, 0.9249, 0.7919)
+rotation = Vector3(-0.4445, 3.14159, 0)
+
+[node name="Backing" type="MeshInstance3D" parent="Cluster"]
+position = Vector3(0, 0.004, -0.0005)
+mesh = SubResource("QuadMesh_cluster")
+surface_material_override/0 = SubResource("Material_cluster")
+
+[node name="Tachometer" type="GaugeDial" parent="Cluster"]
+position = Vector3(-0.0878, 0, 0.001)
+radius = 0.046
+min_value = 0.0
+max_value = 8000.0
+min_angle = -130.0
+max_angle = 130.0
+major_step = 1000.0
+label_every = 1
+unit_text = "1/min x1000"
+red_from = 6250.0
+label_divisor = 1000.0
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Tachometer"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Tachometer/NeedlePivot"]
+source = 1
+min_value = 0.0
+max_value = 8000.0
+min_angle = -130.0
+max_angle = 130.0
+axis = Vector3(0, 0.43, -0.903)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Tachometer/NeedlePivot"]
+position = Vector3(0, 0.0210, 0)
+scale = Vector3(1, 1.050, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Tachometer/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="Speedometer" type="GaugeDial" parent="Cluster"]
+position = Vector3(0.0879, 0, 0.001)
+radius = 0.046
+min_value = 0.0
+max_value = 240.0
+min_angle = -130.0
+max_angle = 130.0
+major_step = 20.0
+label_every = 2
+unit_text = "km/h"
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Speedometer"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Speedometer/NeedlePivot"]
+source = 0
+min_value = 0.0
+max_value = 240.0
+min_angle = -130.0
+max_angle = 130.0
+axis = Vector3(0, 0.43, -0.903)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Speedometer/NeedlePivot"]
+position = Vector3(0, 0.0210, 0)
+scale = Vector3(1, 1.050, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Speedometer/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="Coolant" type="GaugeDial" parent="Cluster"]
+position = Vector3(0, 0.031, 0.001)
+radius = 0.0135
+min_value = 40.0
+max_value = 130.0
+min_angle = -110.0
+max_angle = 110.0
+major_step = 30.0
+label_every = 1
+unit_text = "°C"
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Coolant"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Coolant/NeedlePivot"]
+source = 2
+min_value = 40.0
+max_value = 130.0
+min_angle = -110.0
+max_angle = 110.0
+axis = Vector3(0, 0.43, -0.903)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Coolant/NeedlePivot"]
+position = Vector3(0, 0.0072, 0)
+scale = Vector3(1, 0.360, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Coolant/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="Fuel" type="GaugeDial" parent="Cluster"]
+position = Vector3(0, -0.006, 0.001)
+radius = 0.0135
+min_value = 0.0
+max_value = 1.0
+min_angle = -110.0
+max_angle = 110.0
+major_step = 0.5
+label_every = 1
+unit_text = "FUEL"
+
+[node name="NeedlePivot" type="Node3D" parent="Cluster/Fuel"]
+position = Vector3(0, 0, 0.003)
+
+[node name="GaugeNeedle" type="GaugeNeedle" parent="Cluster/Fuel/NeedlePivot"]
+source = 3
+min_value = 0.0
+max_value = 1.0
+min_angle = -110.0
+max_angle = 110.0
+axis = Vector3(0, 0.43, -0.903)
+
+[node name="Needle" type="MeshInstance3D" parent="Cluster/Fuel/NeedlePivot"]
+position = Vector3(0, 0.0072, 0)
+scale = Vector3(1, 0.360, 1)
+mesh = SubResource("BoxMesh_needle")
+surface_material_override/0 = SubResource("Material_needle")
+
+[node name="Hub" type="MeshInstance3D" parent="Cluster/Fuel/NeedlePivot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.002)
+mesh = SubResource("CylinderMesh_hub")
+surface_material_override/0 = SubResource("Material_hub")
+
+[node name="ClusterLamps" type="DashTelltales" parent="."]
+position = Vector3(0.3335, 0.8808, 0.7752)
+normal = Vector3(0, 0.43, -0.903)
+lamps = PackedStringArray("check", "charge", "oil", "brake", "abs", "tc", "esc", "headlights", "high_beam")
+text_height = 0.0036
+
+[node name="ArrowLamps" type="DashTelltales" parent="."]
+position = Vector3(0.3335, 0.9688, 0.8142)
+normal = Vector3(0, 0.43, -0.903)
+lamps = PackedStringArray("left", "right")
+text_height = 0.006
+gap = 0.1
+
+[node name="DashIllumination" type="CarLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3335, 0.9638, 0.7142)
+kind = 0
+cast = 2
+light_range = 0.12
+light_energy = 0.04
+color = Color(1, 0.4, 0.3, 1)
+
+[node name="IgnitionKey" type="IgnitionKey" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.165, 0.802, 0.676)
+axis = Vector3(0.1, 0.34, -0.935)
+
+[node name="CarRadio" type="CarRadio" parent="."]
+position = Vector3(0, 0.855, 0.631)
+rotation = Vector3(0.56, 0, 0)
+width = 0.18
+fascia = Vector2(0.21, 0.075)
+
+[node name="CarAudio" type="CarAudio" parent="."]
+sound_folder = "res://audio/car"
+engine_position = Vector3(0, 0.65, 1.7)
+turbo_whistle = 0.0
+
+[node name="CabinLightFront" type="CabinLight" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0.3)
+energy = 0.7
+
+[node name="DriverHead" type="Marker3D" parent="."]
+position = Vector3(0.33, 1.13, 0.0)
+
+[node name="FL" type="VehicleWheel3D" parent="."]
+position = Vector3(0.713, 0.416, 1.376)
+use_as_steering = true
+use_as_traction = true
+wheel_radius = 0.2975
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 16000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="FL" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(0.713, 0.296, 1.376)
+search_radius = 0.1
+
+[node name="FR" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.713, 0.416, 1.376)
+use_as_steering = true
+use_as_traction = true
+wheel_radius = 0.2975
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 16000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="FR" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(-0.713, 0.296, 1.376)
+search_radius = 0.1
+
+[node name="RL" type="VehicleWheel3D" parent="."]
+position = Vector3(0.743, 0.416, -1.376)
+
+
+wheel_radius = 0.2975
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 16000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="RL" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(0.743, 0.296, -1.376)
+search_radius = 0.1
+
+[node name="RR" type="VehicleWheel3D" parent="."]
+position = Vector3(-0.743, 0.416, -1.376)
+
+
+wheel_radius = 0.2975
+wheel_rest_length = 0.22
+suspension_travel = 0.18
+suspension_max_force = 16000.0
+
+[node name="WheelMeshes" type="WheelMeshes" parent="RR" node_paths=PackedStringArray("model")]
+model = NodePath("../../Model")
+hub = Vector3(-0.743, 0.296, -1.376)
+search_radius = 0.1

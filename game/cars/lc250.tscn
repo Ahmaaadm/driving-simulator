@@ -68,9 +68,9 @@ shape = SubResource("BoxShape3D_cabin")
 [node name="SteeringWheel" type="PartCutter" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.401, 1.274, 0.31)
 parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/Plastic_1/_3b1e000f_1aa9_45c7_8edd_ef1efa0a87aa_/_3b1e000f_1aa9_45c7_8edd_ef1efa0a87aa__Plastic_R_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/Plastic_1/_3b1e000f_1aa9_45c7_8edd_ef1efa0a87aa_/_3b1e000f_1aa9_45c7_8edd_ef1efa0a87aa__Plastic_R_02"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/Plastic_1/_3b1e000f_1aa9_45c7_8edd_ef1efa0a87aa_/_3b1e000f_1aa9_45c7_8edd_ef1efa0a87aa__Plastic_R_03"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/cuero_1/_e51c2593_1671_4e8c_b7a4_ecf5852ac4fd_/_e51c2593_1671_4e8c_b7a4_ecf5852ac4fd__Cuero_1_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/_b066e4e4_260c_433f_8244_4cf945254343_/_b066e4e4_260c_433f_8244_4cf945254343__Cuero_PErf_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/metal_Plastic/_bc2f4dae_d66a_4aab_877f_164ad9bce4cc_/_bc2f4dae_d66a_4aab_877f_164ad9bce4cc__Met_Plastic_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/chrome_mesh/45130_60760_03_shell/45130_60760_03_shell_chrome_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/Metal_mesh/_3a7d7f67_a564_4be7_a2b1_372b4a6149da_/_3a7d7f67_a564_4be7_a2b1_372b4a6149da__metal_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/Plane_002/Plane_002_chassis_0"), NodePath("../Model/Sketchfab_model/FINAL_MODEL_FIRST_fbx/RootNode/group1/Metal_mesh/_403a0df3_fe7b_45d8_9e17_4dd8f6af6440_/_403a0df3_fe7b_45d8_9e17_4dd8f6af6440__metal_0")])
-cut_box = AABB(0.201, 1.074, 0.230, 0.400, 0.400, 0.230)
+cut_box = AABB(0.201, 1.0674, 0.2837, 0.400, 0.400, 0.155)
 cut_tilt = Vector3(22.3, 0, 0)
-cut_radius = 0.205
+cut_radius = 0.222
 
 [node name="SteeringWheelRotator" type="SteeringWheelRotator" parent="SteeringWheel"]
 lock_degrees = 1000.0

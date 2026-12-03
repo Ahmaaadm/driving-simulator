@@ -17,7 +17,7 @@ class CarController;
 // start the engine, select D, drive, steer, brake, indicate, lights, wipers, mirrors, reverse
 // with the camera, park, radio, views) and move on by themselves; Enter skips a step,
 // Backspace ends the tutorial. After it, M starts an optional second course in the AE92: the
-// manual gearbox (clutch, H-pattern gears, moving off, changing up, stopping, neutral, reverse). Finishing (or ending) it marks it done in the settings; the
+// manual gearbox (clutch, E / Q gears, moving off, changing up, stopping, neutral, reverse). Finishing (or ending) it marks it done in the settings; the
 // start menu insists on it once, the first time the game is played.
 class Tutorial : public godot::Node {
 	GDCLASS(Tutorial, godot::Node)

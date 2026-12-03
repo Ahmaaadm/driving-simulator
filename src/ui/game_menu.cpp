@@ -1,3 +1,4 @@
+#include "ui/loading_screen.h"
 #include "ui/game_menu.h"
 #include "ui/menu_style.h"
 #include "ui/car_details.h"
@@ -266,7 +267,7 @@ void GameMenu::_build() {
 	_toggle(list, "Traction control", "traction_control");
 	_toggle(list, "Stability control (ESC)", "stability_control");
 	_heading(list, "Gearbox");
-	_option(list, "Gearbox", PackedStringArray({ "Automatic", "Manual (E / Q)", String::utf8("H-pattern (1–6, 0 = R)") }), "gearbox");
+	_option(list, "Gearbox", PackedStringArray({ "Automatic", "Manual (E / Q)" }), "gearbox");
 	_toggle(list, "Automatic clutch", "auto_clutch");
 
 	// --- Scenarios: one compact row each; the whole story in the tooltip.
@@ -677,8 +678,9 @@ void GameMenu::_refresh() {
 		set_option("gearbox", car->get_gearbox_mode());
 		if (OptionButton *gearbox = Object::cast_to<OptionButton>(controls.has("gearbox") ? controls["gearbox"] : nullptr)) {
 			// This car was only ever built with its automatic: Q / E work its selector.
-			gearbox->set_disabled(car->get_automatic_only());
-			gearbox->set_tooltip_text(car->get_automatic_only() ? String::utf8("This car only came with an automatic — Q / E move its selector") : String());
+			gearbox->set_disabled(car->get_automatic_only() || car->get_manual_only());
+			gearbox->set_tooltip_text(car->get_automatic_only() ? String::utf8("This car only came with an automatic — Q / E move its selector")
+							: (car->get_manual_only() ? String::utf8("This car only came with a manual gearbox") : String()));
 		}
 		set_toggle("auto_clutch", car->get_auto_clutch());
 		set_option("battery", int(settings::load("driving", "battery", 0)));
@@ -748,8 +750,7 @@ void GameMenu::_on_option(int p_index, const String &p_key) {
 	CarController *car = car_ref.get();
 	if (p_key == "map" && p_index < maps.size()) {
 		// Another map: unpause and load it (the car choice and all settings carry over).
-		get_tree()->set_pause(false);
-		get_tree()->change_scene_to_file(maps[p_index]);
+		LoadingScreen::change_scene(get_tree(), maps[p_index], p_index < map_names.size() ? map_names[p_index] : String("Loading"));
 		return;
 	}
 	if (p_key == "car" && garage_ref.get()) {
@@ -906,8 +907,7 @@ void GameMenu::_on_main_menu() {
 	if (CarController *car = car_ref.get()) {
 		car->save_condition();
 	}
-	get_tree()->set_pause(false);
-	get_tree()->change_scene_to_file("res://scenes/main_menu.tscn");
+	LoadingScreen::change_scene(get_tree(), "res://scenes/main_menu.tscn", "Main menu");
 }
 
 void GameMenu::_on_quit() {

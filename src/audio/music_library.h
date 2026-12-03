@@ -17,7 +17,7 @@ godot::PackedStringArray list(); // file names, sorted: the player's and the gam
 godot::PackedStringArray builtin();
 bool is_builtin(const godot::String &p_name);
 // The song a new player's radio starts with.
-inline const char *DEFAULT_SONG = "دعي قلبي المنشد بسام شمص.mp3";
+inline const char *DEFAULT_SONG = "Hussin Aldeek حـسين الديك لما بضمك.mp3";
 // Copies the given files (absolute paths) in; returns how many were added. Files of the same
 // name are replaced; anything not a supported audio file is skipped.
 int import(const godot::PackedStringArray &p_paths);

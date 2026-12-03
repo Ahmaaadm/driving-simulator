@@ -11,6 +11,38 @@ void SteeringWheelRotator::_ready() {
 	ERR_FAIL_COND_MSG(!rotator.setup(Object::cast_to<Node3D>(get_parent())),
 			"SteeringWheelRotator must be the child of a steering wheel node inside a CarController.");
 	rotator.get_part()->set_visible(settings::load("cockpit", "show_steering_wheel", true));
+	corrections = settings::load("cockpit", "steering_corrections", true);
+	correction_seed = uint32_t(get_instance_id()) | 1u;
+}
+
+double SteeringWheelRotator::_random() {
+	correction_seed ^= correction_seed << 13;
+	correction_seed ^= correction_seed >> 17;
+	correction_seed ^= correction_seed << 5;
+	return double(correction_seed) / 2147483647.5 - 1.0;
+}
+
+double SteeringWheelRotator::_correction(const CarController *p_car, double p_delta) {
+	// How much the hands are correcting: none at a crawl, full from about 30 km/h; none while
+	// really steering (a corner, a lane change); a little smaller at speed, where they're finer.
+	const double speed = p_car->get_speed_kmh();
+	const double steer = Math::abs(p_car->get_steer_angle()) / Math::max(p_car->get_max_steer_angle(), 1.0);
+	double amount = 0.0;
+	if (corrections && speed > 8.0) {
+		amount = Math::smoothstep(8.0, 30.0, speed) * (1.0 - Math::smoothstep(0.03, 0.12, steer));
+		amount *= Math::lerp(3.0, 1.6, Math::smoothstep(40.0, 120.0, speed)); // degrees
+	}
+	// Every 0.3 - 1.2 s the hands go for a new small angle, now and then back to centre.
+	correction_hold -= p_delta;
+	if (correction_hold <= 0.0) {
+		correction_hold = 0.3 + 0.45 * (_random() + 1.0);
+		correction_target = _random() > 0.6 ? 0.0 : _random();
+	}
+	// Eased there like a hand would (a damped spring), never a snap.
+	const double stiffness = 28.0, damping = 2.0 * Math::sqrt(stiffness) * 0.9;
+	correction_rate += ((correction_target * amount) - correction) * stiffness * p_delta - correction_rate * damping * p_delta;
+	correction += correction_rate * p_delta;
+	return correction;
 }
 
 void SteeringWheelRotator::_unhandled_input(const Ref<InputEvent> &p_event) {
@@ -27,7 +59,8 @@ void SteeringWheelRotator::_process(double p_delta) {
 		// A fixed steering ratio: the wheel turns with the road wheels (full lock = lock_degrees / 2),
 		// so it moves only as much as the car actually steers.
 		const double ratio = lock_degrees * 0.5 / Math::max(car->get_max_steer_angle(), 1.0);
-		rotator.apply(axis, Math::deg_to_rad(car->get_steer_angle() * ratio + centre_degrees));
+		const double hands = _correction(car, Math::min(p_delta, 0.05));
+		rotator.apply(axis, Math::deg_to_rad(car->get_steer_angle() * ratio + centre_degrees + hands));
 	}
 }
 

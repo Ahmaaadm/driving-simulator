@@ -133,6 +133,7 @@ private:
 	void _build_lamps(godot::Node3D *p_root);
 	void _build_houses(godot::Node3D *p_root);
 	void _build_bumps(godot::Node3D *p_root);
+	void _build_traffic_lights(godot::Node3D *p_root);
 	bool _cleared(double p_distance) const;
 	Sample _sample_at(double p_distance) const;
 	void _build_signs(godot::Node3D *p_root);
@@ -165,12 +166,14 @@ private:
 	godot::Ref<godot::ShaderMaterial> house_material;
 	struct WetMaterial {
 		godot::Ref<godot::StandardMaterial3D> material;
+		godot::Ref<godot::ShaderMaterial> shader; // or a shader with a "wetness" uniform
 		double roughness;
 		double darken; // how much darker it gets soaked
 		double gloss; // how far towards a mirror it goes soaked (0..1)
 		godot::Color albedo;
 	};
 	std::vector<WetMaterial> wet_materials;
+	godot::Ref<godot::Texture2D> paint_grain; // the asphalt's noise, for the worn paint
 	double wetness = 0.0;
 };
 

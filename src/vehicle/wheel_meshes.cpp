@@ -1,6 +1,8 @@
 #include "vehicle/wheel_meshes.h"
 
+#include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/vehicle_wheel3d.hpp>
 
 #include "vehicle/car_controller.h"
@@ -43,7 +45,59 @@ void WheelMeshes::_collect() {
 	}
 	if (taken == 0) {
 		WARN_PRINT(vformat("WheelMeshes on %s found no model meshes near hub %s.", wheel->get_name(), hub));
+	} else if (straighten) {
+		_straighten(pivot);
 	}
+}
+
+void WheelMeshes::_straighten(Node3D *p_pivot) {
+	// The wheel's points in the pivot's space (pivot axes = the car's: X is the axle).
+	PackedVector3Array points;
+	TypedArray<Node> children = p_pivot->get_children();
+	for (int i = 0; i < children.size(); i++) {
+		const MeshInstance3D *mesh = Object::cast_to<MeshInstance3D>(children[i]);
+		if (!mesh || mesh->get_mesh().is_null()) {
+			continue;
+		}
+		const PackedVector3Array faces = mesh->get_mesh()->get_faces();
+		for (int j = 0; j < faces.size(); j += 3) { // one corner per triangle is plenty
+			points.push_back(mesh->get_transform().xform(faces[j]));
+		}
+	}
+	if (points.is_empty()) {
+		return;
+	}
+	const auto bounds = [&](const Basis &p_turn) {
+		AABB box(p_turn.xform(points[0]), Vector3());
+		for (const Vector3 &point : points) {
+			box.expand_to(p_turn.xform(point));
+		}
+		return box;
+	};
+	// A straight wheel is at its narrowest along the axle: find the turn about the vertical
+	// (the baked-in steering) that makes it so.
+	double best_angle = 0.0;
+	double best_width = bounds(Basis()).size.x;
+	for (double degrees = -25.0; degrees <= 25.0; degrees += 0.25) {
+		const double width = bounds(Basis(Vector3(0, 1, 0), Math::deg_to_rad(degrees))).size.x;
+		if (width < best_width - 1e-5) {
+			best_width = width;
+			best_angle = Math::deg_to_rad(degrees);
+		}
+	}
+	const Basis turn(Vector3(0, 1, 0), best_angle);
+	// Then centre it on the axle (height and fore-aft), so it doesn't bob as it turns.
+	const Vector3 centre = bounds(turn).get_center();
+	const Vector3 shift(0.0, -centre.y, -centre.z);
+	for (int i = 0; i < children.size(); i++) {
+		if (Node3D *node = Object::cast_to<Node3D>(children[i])) {
+			Transform3D t = node->get_transform();
+			t = Transform3D(turn, Vector3()) * t;
+			t.origin += shift;
+			node->set_transform(t);
+		}
+	}
+	print_verbose(vformat("WheelMeshes %s: straightened %.1f degrees, centred by %s", get_parent()->get_name(), Math::rad_to_deg(best_angle), shift));
 }
 
 void WheelMeshes::_bind_methods() {
@@ -53,9 +107,12 @@ void WheelMeshes::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_hub"), &WheelMeshes::get_hub);
 	ClassDB::bind_method(D_METHOD("set_search_radius", "radius"), &WheelMeshes::set_search_radius);
 	ClassDB::bind_method(D_METHOD("get_search_radius"), &WheelMeshes::get_search_radius);
+	ClassDB::bind_method(D_METHOD("set_straighten", "straighten"), &WheelMeshes::set_straighten);
+	ClassDB::bind_method(D_METHOD("get_straighten"), &WheelMeshes::get_straighten);
 	ClassDB::bind_method(D_METHOD("_collect"), &WheelMeshes::_collect);
 
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "model", PROPERTY_HINT_NODE_TYPE, "Node3D"), "set_model", "get_model");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "hub", PROPERTY_HINT_NONE, "suffix:m"), "set_hub", "get_hub");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "straighten"), "set_straighten", "get_straighten");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "search_radius", PROPERTY_HINT_RANGE, "0.01,1,0.01,suffix:m"), "set_search_radius", "get_search_radius");
 }

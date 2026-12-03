@@ -1,5 +1,9 @@
 #pragma once
 
+#include <vector>
+#include <godot_cpp/classes/material.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
@@ -30,6 +34,15 @@ public:
 	godot::TypedArray<godot::NodePath> get_parts() const { return parts; }
 	void set_pivot(const godot::Vector3 &p_value) { pivot = p_value; }
 	godot::Vector3 get_pivot() const { return pivot; }
+	// The boot: meshes bent with the lever, not turned with it: 0 at flex_bottom (its base on
+	// the console) rising smoothly to the lever's full lean at flex_top (its neck), so the
+	// leather follows the shaft like the real one.
+	void set_flex_parts(const godot::TypedArray<godot::NodePath> &p_value) { flex_parts = p_value; }
+	godot::TypedArray<godot::NodePath> get_flex_parts() const { return flex_parts; }
+	void set_flex_bottom(double p_value) { flex_bottom = p_value; }
+	double get_flex_bottom() const { return flex_bottom; }
+	void set_flex_top(double p_value) { flex_top = p_value; }
+	double get_flex_top() const { return flex_top; }
 	void set_split_height(double p_value) { split_height = p_value; }
 	double get_split_height() const { return split_height; }
 	void set_pattern(const godot::String &p_value) { pattern = p_value; }
@@ -53,6 +66,18 @@ private:
 	godot::TypedArray<godot::NodePath> parts;
 	godot::Vector3 pivot;
 	double split_height = -1.0; // m; below 0 = move the whole meshes
+	godot::TypedArray<godot::NodePath> flex_parts;
+	double flex_bottom = 0.0;
+	double flex_top = 0.0;
+	struct Flex {
+		godot::MeshInstance3D *mesh = nullptr;
+		godot::Transform3D to_car; // mesh space -> car space
+		std::vector<godot::Array> surfaces; // the boot as modelled (car space vertices / normals)
+		std::vector<godot::Ref<godot::Material>> materials;
+	};
+	std::vector<Flex> flexes;
+	godot::Basis last_lean;
+	void _apply(const godot::Basis &p_lean);
 	godot::String pattern = "1,3,5/2,4,R";
 	double side_angle = 11.0; // degrees between gate columns
 	double throw_angle = 13.0; // degrees from neutral into a gear

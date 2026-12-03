@@ -29,7 +29,7 @@ public:
 		bool handbrake = false;
 		bool shift_up = false; // pressed this step
 		bool shift_down = false;
-		int select_gear = INT32_MIN; // H-pattern gear picked this step (-1 R, 0 N), INT32_MIN = none
+		int select_gear = INT32_MIN; // gear key pressed this step (-1 R, 0 N), INT32_MIN = none
 		bool engine_toggle = false; // the key pressed this step
 		bool key_held = false; // ... and still held (turning it to START)
 		bool reset = false;
@@ -75,7 +75,6 @@ private:
 	int _first_joypad() const;
 
 	State state;
-	int held_h_gear = INT32_MIN; // wheel H-shifters hold the button while in gear
 	double rumble_cooldown = 0.0;
 	ForceFeedback ffb;
 

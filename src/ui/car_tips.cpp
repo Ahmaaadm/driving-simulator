@@ -56,10 +56,8 @@ void CarTips::_build_tips() {
 	if (car->get_gearbox_mode() == Drivetrain::MODE_AUTOMATIC) {
 		tips.push_back(key("shift_up shift_down") + String::utf8(": the selector, toward D / toward R (R · N · D). ") + key("throttle") + String::utf8(" drives, ") + key("brake") + String::utf8(" brakes."));
 		tips.push_back(key("gear_3") + String::utf8(" etc. hold a gear in D (for hills); ") + key("shift_up") + String::utf8(" goes back to D. ") + key("handbrake") + String::utf8(": handbrake."));
-	} else if (car->get_gearbox_mode() == Drivetrain::MODE_SEQUENTIAL) {
-		tips.push_back(key("shift_up shift_down") + String::utf8(": gear up / down. ") + key("clutch") + String::utf8(": clutch (with the automatic clutch off)."));
 	} else {
-		tips.push_back(String::utf8("1-6: gears, ") + key("gear_reverse") + String::utf8(": reverse, ") + key("gear_neutral") + String::utf8(": neutral (H-pattern). ") + key("clutch") + String::utf8(": clutch."));
+		tips.push_back(key("shift_up shift_down") + String::utf8(": gear up / down (from N, down is reverse). ") + key("clutch") + String::utf8(": clutch (with the automatic clutch off). ") + key("gear_neutral") + String::utf8(": neutral."));
 	}
 	tips.push_back(key("driver_window passenger_window") + String::utf8(": driver's / passenger's window.  ") + key("driver_door") + String::utf8(": door."));
 	tips.push_back(key("bonnet trunk") + String::utf8(": bonnet / boot.  ") + key("lights") + String::utf8(": lights, ") + key("high_beam") + String::utf8(": high beam."));

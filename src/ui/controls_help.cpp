@@ -37,9 +37,10 @@ const Entry DRIVING[] = {
 const Entry GEARS[] = {
 	{ "engine_toggle", "Key: ignition on / off; hold to start" },
 	{ "shift_up shift_down", "Shift up / down (automatic: selector toward D / toward R: R - N - D)" },
-	{ "gear_1 gear_2 gear_3 gear_4 gear_5 gear_6", "Gears 1-6 (H-pattern; automatic: hold that gear in D)" },
-	{ "gear_reverse", "Reverse (H-pattern; automatic: R)" },
-	{ "gear_neutral", "Neutral (H-pattern; automatic: N)" },
+	{ "gear_1 gear_2 gear_3 gear_4 gear_5 gear_6", "Automatic: hold that gear in D (for hills)" },
+	{ "drive_mode", "Driving mode: automatic / manual (E / Q) with your clutch / manual with the automatic clutch (stopped)" },
+	{ "gear_reverse", "Automatic: R" },
+	{ "gear_neutral", "Neutral" },
 };
 const Entry LIGHTS[] = {
 	{ "lights", "Headlights" },

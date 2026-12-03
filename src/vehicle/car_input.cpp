@@ -6,7 +6,7 @@
 using namespace godot;
 
 namespace {
-// H-pattern gear actions, in the order of the gears they select.
+// Gear keys, in the order of the gears they select (an automatic holds that gear in D; N is neutral).
 const char *GEAR_ACTIONS[] = { "gear_reverse", "gear_neutral", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5", "gear_6" };
 constexpr int FIRST_GEAR_VALUE = -1; // GEAR_ACTIONS[0] is reverse
 } // namespace
@@ -82,11 +82,6 @@ void CarInput::update(double p_delta, bool p_enabled) {
 		for (int i = 0; i < int(sizeof(GEAR_ACTIONS) / sizeof(GEAR_ACTIONS[0])); i++) {
 			if (input->is_action_just_pressed(GEAR_ACTIONS[i])) {
 				state.select_gear = FIRST_GEAR_VALUE + i;
-				held_h_gear = state.select_gear;
-			} else if (device == DEVICE_WHEEL && held_h_gear == FIRST_GEAR_VALUE + i && input->is_action_just_released(GEAR_ACTIONS[i])) {
-				// A wheel's H-shifter releases its button when the lever leaves the gear.
-				state.select_gear = 0;
-				held_h_gear = INT32_MIN;
 			}
 		}
 	}

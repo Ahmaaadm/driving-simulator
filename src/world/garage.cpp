@@ -2,6 +2,7 @@
 #include "vehicle/parking_sensors.h"
 #include "cockpit/mirror_adjuster.h"
 #include "ui/car_tips.h"
+#include "ui/drive_mode_notice.h"
 #include "world/weather.h"
 
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -87,6 +88,11 @@ void Garage::_connect(CarController *p_car) {
 		tips->set_name("CarTips");
 		tips->set_car_name(selected >= 0 && selected < car_names.size() ? car_names[selected].get_slice(" (", 0) : String());
 		p_car->add_child(tips);
+	}
+	if (!p_car->get_node_or_null("DriveModeNotice")) {
+		DriveModeNotice *notice = memnew(DriveModeNotice);
+		notice->set_name("DriveModeNotice");
+		p_car->add_child(notice);
 	}
 	if (p_car->get_parking_sensors() && !p_car->get_node_or_null("ParkingSensors")) {
 		ParkingSensors *sensors = memnew(ParkingSensors);

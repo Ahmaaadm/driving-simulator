@@ -46,8 +46,20 @@ func release_all() -> void:
 		Input.action_release(a)
 
 # Stopped on the test strip, engine running, in the given gearbox mode and drive mode.
+# The checks measure the physics against the real AE92's figures: the game's AE92 drives on the
+# wagon's gearbox (the manual cars' common feel), so the reference car gets its own back here.
+func use_reference_gearing() -> void:
+	if car.scene_file_path.ends_with("ae92.tscn"):
+		car.gear_ratios = PackedFloat64Array([3.166, 1.904, 1.392, 1.031, 0.815])
+		car.reverse_ratio = 3.25
+		car.final_drive = 4.312
+		car.shift_time = 0.25
+		car.engine_inertia = 0.12
+
 func place(gearbox := 0, drive_mode := 0) -> void:
 	release_all()
+	car.input_device = 1  # gamepad: the pedals act at once (keys ramp in), whatever the player uses
+	use_reference_gearing()
 	car.apply_drive_mode(drive_mode)
 	car.gearbox_mode = gearbox
 	car.auto_clutch = true
@@ -83,9 +95,17 @@ func shift_to(gear: int) -> void:
 		await tap("shift_up")
 		await wait(0.35)
 
+# The manual (E / Q) with the clutch held down: up or down to the given gear (0 = neutral).
+func shift_seq(target: int) -> void:
+	var tries := 0
+	while car.get_gear() != target and tries < 12:
+		await tap("shift_up" if car.get_gear() < target else "shift_down")
+		await wait(0.6)
+		tries += 1
+
 # Bump start helpers: engine off, weak battery, key ON, clutch down, in the given gear.
 func bump_setup(gear_action: String) -> void:
-	await place(2)
+	await place(1)
 	car.auto_clutch = false
 	car.set_engine_running(false)
 	await wait(0.5)
@@ -93,7 +113,7 @@ func bump_setup(gear_action: String) -> void:
 	await tap("engine_toggle")
 	Input.action_press("clutch")
 	await wait(0.4)
-	await tap(gear_action)
+	await shift_seq(int(gear_action.right(1)))
 	await wait(0.3)
 	Input.action_press("push_car")
 	while kmh() < 12.0:
@@ -124,6 +144,7 @@ func run() -> void:
 	saved_settings = FileAccess.get_file_as_string("user://settings.cfg")
 	garage.select(0)
 	car = garage.get_car()
+	car.input_device = 1  # gamepad: pedals act at once
 	await wait(0.1)
 	# Same conditions every run, whatever the player last picked: a dry road.
 	await wait(0.1)  # the Garage adds the weather deferred
@@ -301,20 +322,21 @@ func run() -> void:
 		coast.append(v0 - kmh())
 	check("engine braking in gear", coast[0] > coast[1], "lost %.1f km/h in 3rd vs %.1f in neutral" % [coast[0], coast[1]])
 
-	# H-pattern with the player's clutch: no gear without it, stall when dumped.
-	await place(2)
-	car.auto_clutch = false
-	await tap("gear_1")
+	# The manual with the player's clutch: no gear without it, stall when dumped.
+	await place(1)
+	await tap("gear_neutral")  # first: switching to your own clutch in gear would stall it
 	await wait(0.4)
-	check("H-pattern needs the clutch", car.get_gear() == 0, "gear %d" % car.get_gear())
+	car.auto_clutch = false
+	await tap("shift_up")
+	await wait(0.6)
+	check("Manual: no gear without the clutch", car.get_gear() == 0, "gear %d" % car.get_gear())
 	Input.action_press("clutch")
 	await wait(0.3)
-	await tap("gear_1")
-	await wait(0.4)
+	await shift_seq(1)
 	var engaged = car.get_gear()
 	Input.action_release("clutch")
-	await wait(3.0)  # a key's clutch comes up over ~2 s when pulling away
-	check("H-pattern: clutch up with no throttle stalls", engaged == 1 and car.is_engine_stalled(), "gear %d, stalled %s" % [engaged, car.is_engine_stalled()])
+	await wait(3.0)
+	check("Manual: clutch up with no throttle stalls", engaged == 1 and car.is_engine_stalled(), "gear %d, stalled %s" % [engaged, car.is_engine_stalled()])
 
 	# Pulling away in a tall gear shudders; 1st doesn't.
 	var judder := []
@@ -493,6 +515,7 @@ func run() -> void:
 	# --- Mitsubishi Fuso Rosa minibus: 4.1 t turbo-diesel, real figures 0-60 ~10 s, top ~115 km/h.
 	garage.select(1)
 	car = garage.get_car()
+	car.input_device = 1  # gamepad: pedals act at once
 	await place()
 	steps = 0
 	Input.action_press("throttle")
@@ -501,18 +524,34 @@ func run() -> void:
 		steps += 1
 	release_all()
 	check("Rosa: 0-60 km/h", steps / 100.0 > 8.0 and steps / 100.0 < 13.0, "%.1f s (real ~10)" % (steps / 100.0))
-	# Diesel: in 1st the clutch let out with no throttle creeps off instead of stalling.
-	await place(2)
+	# Diesel: in 1st with no throttle, the clutch let snap up stalls it; eased up over a couple
+	# of seconds, the idle governor holds on and it creeps off.
+	await place(1)
 	car.auto_clutch = false
+	await tap("gear_neutral")
 	Input.action_press("clutch")
 	await wait(0.3)
-	await tap("gear_1")
+	await shift_seq(1)
 	await wait(0.5)
 	Input.action_release("clutch")
-	await wait(4.0)
+	await wait(2.0)
+	var dumped_alive = car.is_engine_running()
+	check("Rosa: clutch dumped in 1st stalls", not dumped_alive, "running %s" % dumped_alive)
+	await place(1)
+	car.auto_clutch = false
+	await tap("gear_neutral")
+	Input.action_press("clutch")
+	await wait(0.3)
+	await shift_seq(1)
+	await wait(1.2)
+	for i in 21:
+		Input.action_press("clutch", 1.0 - i / 20.0)
+		await wait(0.1)
+	Input.action_release("clutch")
+	await wait(3.0)
 	var crept = kmh()
 	var alive = car.is_engine_running()
-	check("Rosa: diesel creeps off in 1st", alive and crept > 2.0, "%.1f km/h, running %s" % [crept, alive])
+	check("Rosa: diesel creeps off in 1st (clutch eased up)", alive and crept > 2.0, "%.1f km/h, running %s" % [crept, alive])
 	car.auto_clutch = true
 	await place(0)
 	Input.action_press("gear_reverse")
@@ -603,6 +642,7 @@ func run() -> void:
 	# --- 1982 Station Wagon: 2.2 I4 FWD, 5-speed, no driver aids.
 	garage.select(2)
 	car = garage.get_car()
+	car.input_device = 1  # gamepad: pedals act at once
 	await place()
 	load_sum = 0.0
 	for i in car.get_wheel_count():
@@ -641,7 +681,8 @@ func run() -> void:
 	# --- Bump start (AE92): a weak battery can't crank it, the wheels can.
 	garage.select(0)
 	car = garage.get_car()
-	await place(2)
+	car.input_device = 1  # gamepad: pedals act at once
+	await place(1)
 	car.auto_clutch = false
 	car.set_engine_running(false)
 	await wait(0.5)
@@ -674,6 +715,7 @@ func run() -> void:
 	garage.select(0)
 	await wait(0.5)
 	car = garage.get_car()
+	car.input_device = 1  # gamepad: pedals act at once
 	var weather = root.get_tree().get_first_node_in_group("weather")
 	check("Weather: every map gets one", weather != null, "")
 
@@ -917,6 +959,7 @@ func run() -> void:
 	garage.select(3)
 	await wait(0.5)
 	car = garage.get_car()
+	car.input_device = 1  # gamepad: pedals act at once
 	await place()
 	steps = 0
 	var front_drive := 0.0
@@ -996,6 +1039,7 @@ func run() -> void:
 		garage.select(spec[0])
 		await wait(0.5)
 		car = garage.get_car()
+		car.input_device = 1
 		await place()
 		steps = 0
 		var fronts := 0.0
@@ -1024,6 +1068,7 @@ func run() -> void:
 	garage.select(3)
 	await wait(0.5)
 	car = garage.get_car()
+	car.input_device = 1  # gamepad: pedals act at once
 
 	# Engine oil: run the sump dry and the pressure goes, then the bearings.
 	await place()

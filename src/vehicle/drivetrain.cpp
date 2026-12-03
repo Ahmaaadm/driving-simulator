@@ -63,13 +63,16 @@ void Drivetrain::set_mode(Mode p_mode) {
 		return;
 	}
 	mode = p_mode;
-	if (mode == MODE_H_PATTERN || gear < 1) {
+	if (mode != MODE_AUTOMATIC || gear < 1) {
 		reset_gear();
 	}
 }
 
 void Drivetrain::reset_gear() {
-	gear = mode == MODE_H_PATTERN ? 0 : 1;
+	// Ready to drive: an automatic (or an automatic clutch) sits in Drive / 1st. A gearbox worked
+	// with the player's own clutch waits in neutral: the clutch goes down before 1st goes in.
+	const bool own_clutch = mode == MODE_SEQUENTIAL && !auto_clutch;
+	gear = own_clutch ? 0 : 1;
 	pending_gear = gear;
 	shift_timer = 0.0;
 	auto_neutral = false;
@@ -338,16 +341,6 @@ double Drivetrain::update(double p_delta, const Controls &p_controls, double p_w
 					_change_gear(gear - 1, true, p_controls.clutch, p_wheel_rpm);
 				}
 				break;
-			case MODE_H_PATTERN:
-				if (p_controls.select_gear != INT32_MIN) {
-					const bool reverse_blocked = p_controls.select_gear < 0 && p_wheel_rpm > 60.0;
-					// The automatic clutch won't let a gear in that would over-rev the engine.
-					const bool over_rev_blocked = auto_clutch && p_controls.select_gear > 0 && Math::abs(p_wheel_rpm * _ratio(p_controls.select_gear) * final_drive) > redline_rpm;
-					if (!reverse_blocked && !over_rev_blocked) {
-						_change_gear(p_controls.select_gear, true, p_controls.clutch, p_wheel_rpm);
-					}
-				}
-				break;
 		}
 	}
 
@@ -368,6 +361,8 @@ double Drivetrain::update(double p_delta, const Controls &p_controls, double p_w
 		was_player_clutch = player_clutch;
 	}
 	engagement = Math::move_toward(engagement, target_engagement, p_delta / 0.12);
+	// How long since the clutch was last down: a pedal let snap up bites within a fraction of a second.
+	release_clock = engagement < 0.3 ? 0.0 : release_clock + p_delta;
 
 	// --- The throttle as the engine gets it: air takes a moment to fill the manifold (a
 	// diesel's injection pump and a cold engine are lazier still).
@@ -527,7 +522,10 @@ double Drivetrain::update(double p_delta, const Controls &p_controls, double p_w
 				}
 			} else {
 				lug_time = wheel_side_rpm < idle * DIESEL_STALL_SHARE && engagement > 0.9 ? lug_time + p_delta : 0.0;
-				if (lug_time > DIESEL_STALL_SECONDS) {
+				// The governor needs the load to come on gently: the clutch let snap up at a
+				// standstill without throttle stalls even a diesel (eased up, it creeps off).
+				const bool dumped = engagement > 0.9 && release_clock < 0.35 && wheel_side_rpm < idle * 0.3 && p_controls.throttle < 0.15;
+				if (lug_time > DIESEL_STALL_SECONDS || dumped) {
 					running = false;
 					stalled = true;
 					lug_time = 0.0;

@@ -1,13 +1,20 @@
 # Credits
 
+## Game icon
+
+- `game/icon.png` / `icon.ico`: generated for this project by the project owner (an AI image prompt), rounded corners cut out.
+
 ## Music
 
 - Start menu loop: "Cool Hip Hop Loop" by sergequadrado (Pixabay, file id 275527), under the
   [Pixabay Content License](https://pixabay.com/service/license-summary/): free to use in a game, no attribution
   required (credited anyway); not to be redistributed on its own. `game/audio/menu/menu_loop.mp3`.
 
-- Default radio song: "دعي قلبي" (Da'i Qalbi), sung by Bassam Shams (المنشد بسام شمص),
-  `game/audio/radio/`, supplied by the project owner. Its rights must be cleared before the game is distributed.
+- Radio songs (`game/audio/radio/`), supplied by the project owner; all rights belong to the artists and
+  their labels, and their rights must be cleared before the game is distributed publicly:
+  Hussin Aldeek "لما بضمك" (the default song), Nancy Ajram "Betfakar Fi Eih", Nassif Zeytoun & Abu Wardeh
+  "Kazdoura", Ragheb Alama "Trekni Lahali", Childish Gambino "Heartbeat", Lana Del Rey "Off To The Races",
+  علي محمد فاضل "حب علي", Bassam Shams "دعي قلبي".
 
 ## 3D models
 
@@ -77,6 +84,13 @@ All from [Freesound](https://freesound.org), released under [CC0](https://creati
   — licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
   Used as the E 400 (`game/models/w212/`); its needles, wheel, stalk, pedals, wipers, mirrors, lamps, door, windows,
   bonnet and boot lid are made to work at runtime.
+
+- **2022 Volkswagen Saveiro 1.6 Robust** by Ddiaz Design ([Sketchfab](https://sketchfab.com/ddiaz-design))
+  — https://sketchfab.com/3d-models/2022-volkswagen-saveiro-16-robust-bd312f832dd64eb8acb01923b85283de
+  — licensed under [CC-BY-NC-SA-4.0](http://creativecommons.org/licenses/by-nc-sa/4.0/): **non-commercial only**, share
+  alike. Used as the Saveiro pickup (`game/models/saveiro/`, built by `tools/make_saveiro_scene.py`); its gear lever,
+  handbrake, pedals, mirrors, lamps, bonnet, door, windows and tailgate are made to work at runtime, and its painted dials
+  are covered by working ones.
 
 - **Putin** (driver character) by คⓇℝ𝐎𝐠𝓐ⓝ𝐓𝐚ŜＰ３𝐃➆ ([Sketchfab](https://sketchfab.com/whutdaheckisgoingononyouon))
   — https://sketchfab.com/3d-models/putin-b588a486cbcf45c6b98a3c6575d6a6b3

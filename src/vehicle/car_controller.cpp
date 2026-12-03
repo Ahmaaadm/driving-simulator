@@ -1602,7 +1602,7 @@ void CarController::set_engine_running(bool p_running) {
 	drivetrain.set_running(p_running);
 	was_running = p_running;
 	if (p_running && drivetrain.is_in_neutral()) {
-		drivetrain.reset_gear(); // ready to drive: Drive / 1st (an H-pattern stays in neutral)
+		drivetrain.reset_gear(); // ready to drive: Drive / 1st (with the player's clutch, neutral)
 	}
 	ignition = p_running;
 	ignition_time = 0.0;
@@ -1682,8 +1682,8 @@ void CarController::_load_settings() {
 	esc_enabled = settings::load("driving", "stability_control", esc_enabled);
 	_enforce_aids();
 	drive_mode = DriveMode(int(settings::load("driving", "drive_mode", int(drive_mode))));
+	drivetrain.auto_clutch = settings::load("driving", "auto_clutch", drivetrain.auto_clutch); // first: it decides the starting gear
 	set_gearbox_mode(Drivetrain::Mode(int(settings::load("driving", "gearbox", int(drivetrain.mode)))));
-	drivetrain.auto_clutch = settings::load("driving", "auto_clutch", drivetrain.auto_clutch);
 	battery = BATTERY_CONDITIONS[Math::clamp(int(settings::load("driving", "battery", 0)), 0, 2)];
 	set_damage_enabled(settings::load("driving", "damage", damage_enabled));
 	set_load(settings::load("driving", "load", load));
@@ -1709,8 +1709,8 @@ void CarController::save_settings() const {
 		settings::save("driving", "stability_control", esc_enabled);
 	}
 	settings::save("driving", "drive_mode", int(drive_mode));
-	if (!automatic_only) {
-		settings::save("driving", "gearbox", int(drivetrain.mode)); // an automatic-only car keeps the player's choice for the others
+	if (!automatic_only && !manual_only) {
+		settings::save("driving", "gearbox", int(drivetrain.mode)); // a one-gearbox car keeps the player's choice for the others
 	}
 	settings::save("driving", "auto_clutch", drivetrain.auto_clutch);
 	settings::save("driving", "damage", damage_enabled);
@@ -1775,6 +1775,9 @@ void CarController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_automatic_only", "value"), &CarController::set_automatic_only);
 	ClassDB::bind_method(D_METHOD("get_automatic_only"), &CarController::get_automatic_only);
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "automatic_only"), "set_automatic_only", "get_automatic_only");
+	ClassDB::bind_method(D_METHOD("set_manual_only", "value"), &CarController::set_manual_only);
+	ClassDB::bind_method(D_METHOD("get_manual_only"), &CarController::get_manual_only);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "manual_only"), "set_manual_only", "get_manual_only");
 	ClassDB::bind_method(D_METHOD("get_fuel_litres"), &CarController::get_fuel_litres);
 	ClassDB::bind_method(D_METHOD("set_fuel_litres", "litres"), &CarController::set_fuel_litres);
 	ClassDB::bind_method(D_METHOD("get_fuel_rate"), &CarController::get_fuel_rate);
@@ -1968,7 +1971,7 @@ void CarController::_bind_methods() {
 	BIND_FLOAT(final_drive, "1,10,0.001");
 	ClassDB::bind_method(D_METHOD("_set_gearbox_mode_int", "mode"), &CarController::_set_gearbox_mode_int);
 	ClassDB::bind_method(D_METHOD("_get_gearbox_mode_int"), &CarController::_get_gearbox_mode_int);
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "gearbox_mode", PROPERTY_HINT_ENUM, "Automatic,Manual (sequential),H-pattern"), "_set_gearbox_mode_int", "_get_gearbox_mode_int");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "gearbox_mode", PROPERTY_HINT_ENUM, "Automatic,Manual (E / Q)"), "_set_gearbox_mode_int", "_get_gearbox_mode_int");
 	BIND_BOOL(auto_clutch);
 	BIND_BOOL(engine_running_at_start);
 	BIND_BOOL(mirror_reverse_dip);

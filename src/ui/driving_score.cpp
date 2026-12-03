@@ -6,6 +6,7 @@
 #include <godot_cpp/core/math.hpp>
 
 #include "core/settings.h"
+#include "world/traffic_light.h"
 #include "ui/menu_style.h"
 
 using namespace godot;
@@ -257,6 +258,29 @@ void DrivingScore::_process(double p_delta) {
 		_mistake(FUEL, 30, String::utf8("Ran out of fuel"), 10.0);
 	}
 	was_out_of_fuel = out_of_fuel;
+
+	// Red lights: crossing a stop line, in its lane and its direction, while the light is red.
+	const Vector3 car_at = car->get_global_position();
+	for (Variant node : get_tree()->get_nodes_in_group("traffic_lights")) {
+		TrafficLight *light = Object::cast_to<TrafficLight>(node);
+		if (!light) {
+			continue;
+		}
+		const Vector3 rel = car_at - light->get_stop_point();
+		if (rel.length_squared() > 60.0 * 60.0) {
+			continue;
+		}
+		const Vector3 dir = light->get_stop_direction();
+		const double along = rel.dot(dir);
+		const Vector3 side = rel - dir * along;
+		const double lateral = Vector2(side.x, side.z).length();
+		const uint64_t id = light->get_instance_id();
+		const auto before = stop_line_side.find(id);
+		if (before != stop_line_side.end() && before->second < 0.0 && along >= 0.0 && lateral < light->get_stop_half_width() && light->is_red() && speed * dir.dot(car->get_global_basis().get_column(2)) > 0.5) {
+			_mistake(RED_LIGHT, 150, String::utf8("Ran a red light"), 3.0);
+		}
+		stop_line_side[id] = along;
+	}
 
 	// --- Clean driving: every 500 m without a mistake, worth more the longer the streak.
 	if (speed > 1.5) {

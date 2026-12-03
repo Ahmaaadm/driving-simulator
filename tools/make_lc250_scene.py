@@ -146,9 +146,9 @@ add(f'''
 [node name="SteeringWheel" type="PartCutter" parent="."]
 transform = {at(*STEER)}
 parts = {parts("int_a", "int_b", "int_c", "leather", "leather_perf", "sw_trim", "sw_badge", "sw_chrome", "sw_back", "sw_metal2")}
-cut_box = {aabb(STEER[0] - 0.2, STEER[1] - 0.2, STEER[2] - 0.08, STEER[0] + 0.2, STEER[1] + 0.2, STEER[2] + 0.15)}
+cut_box = AABB(0.201, 1.0674, 0.2837, 0.400, 0.400, 0.155)
+cut_radius = 0.222
 cut_tilt = Vector3({TILT}, 0, 0)
-cut_radius = 0.205
 
 [node name="SteeringWheelRotator" type="SteeringWheelRotator" parent="SteeringWheel"]
 lock_degrees = 1000.0

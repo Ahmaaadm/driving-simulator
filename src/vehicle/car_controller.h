@@ -53,7 +53,7 @@ public:
 		KEY_START,
 	};
 	// Instantly, no cranking (tests, respawn); the key follows. Running also leaves neutral
-	// for the driving gear (Drive / 1st; an H-pattern stays in N).
+	// for the driving gear (Drive / 1st; with the player's clutch it stays in N).
 	void set_engine_running(bool p_running);
 	KeyPosition get_key_position() const { return key_position; }
 	// Why the starter didn't turn (for the on-screen hint), empty if it did.
@@ -324,11 +324,15 @@ public:
 	CarInput &get_input() { return input; }
 
 	// Drivetrain spec and settings.
-	void set_gearbox_mode(Drivetrain::Mode p_mode) { drivetrain.set_mode(automatic_only ? Drivetrain::MODE_AUTOMATIC : p_mode); }
+	// Two gearboxes: automatic, or the manual worked with E / Q (an old saved H-pattern is the manual).
+	void set_gearbox_mode(Drivetrain::Mode p_mode) { drivetrain.set_mode(automatic_only ? Drivetrain::MODE_AUTOMATIC : (manual_only || p_mode != Drivetrain::MODE_AUTOMATIC ? Drivetrain::MODE_SEQUENTIAL : Drivetrain::MODE_AUTOMATIC)); }
 	// A car only ever built with an automatic (its selector is all its cockpit has): the
 	// gearbox setting can't make it a manual; E / Q work the selector (limit / Touch Shift).
 	void set_automatic_only(bool p_value) { automatic_only = p_value; if (p_value) { drivetrain.set_mode(Drivetrain::MODE_AUTOMATIC); } }
 	bool get_automatic_only() const { return automatic_only; }
+	// A car sold only with a manual gearbox: always the manual, with the player's clutch choice.
+	void set_manual_only(bool p_value) { manual_only = p_value; if (p_value) { drivetrain.set_mode(Drivetrain::MODE_SEQUENTIAL); } }
+	bool get_manual_only() const { return manual_only; }
 	int get_auto_limit() const { return drivetrain.get_auto_limit(); }
 	// What the selector shows: P / R / N / D, or the hold position (4, 3, ...); a manual's gear.
 	godot::String get_selector_text() const;
@@ -461,6 +465,7 @@ private:
 	int differential = 0;
 	double front_drive_share = 0.5;
 	bool automatic_only = false;
+	bool manual_only = false;
 	double lsd_preload = 60.0;
 	double lsd_lock = 0.3;
 	double brake_mass = 6.0;

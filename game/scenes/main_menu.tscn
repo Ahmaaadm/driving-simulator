@@ -1,8 +1,8 @@
 [gd_scene format=3]
 
 [node name="MainMenu" type="MainMenu"]
-car_scenes = PackedStringArray("res://cars/ae92.tscn", "res://cars/rosa.tscn", "res://cars/wagon.tscn", "res://cars/e320.tscn", "res://cars/lc250.tscn", "res://cars/w212.tscn")
-car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)")
+car_scenes = PackedStringArray("res://cars/ae92.tscn", "res://cars/rosa.tscn", "res://cars/wagon.tscn", "res://cars/e320.tscn", "res://cars/lc250.tscn", "res://cars/w212.tscn", "res://cars/saveiro.tscn")
+car_names = PackedStringArray("Toyota Corolla Levin AE92 (1.6 4A-GE)", "Mitsubishi Fuso Rosa minibus (4.9 turbo-diesel)", "1982 Station Wagon (2.2 I4, 5-speed, no ABS)", "Mercedes-Benz E320 4MATIC W210 (3.2 V6, all-wheel drive)", "Toyota Land Cruiser 250 First Edition (2.4 turbo hybrid, 4WD)", "Mercedes-Benz E 400 W212 (3.0 V6 biturbo, AMG Line)", "Volkswagen Saveiro Robust (1.6 MSI pickup, 5-speed manual)")
 maps = PackedStringArray("res://scenes/highlands.tscn", "res://scenes/parking.tscn", "res://scenes/sandbox.tscn")
 map_names = PackedStringArray("Highlands", "Parking course", "Test ground")
 map_descriptions = PackedStringArray("Two villages, a highway, a mountain pass with hairpins up to 228 m, a forest road, a fuel station and a viewpoint.", "Seven parking levels judged like a driving test: bays, parallel parking, a garage, an underground car park.", "A flat test ground with ramps, speed bumps and a slalom, for trying out the physics.")

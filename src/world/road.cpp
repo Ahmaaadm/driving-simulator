@@ -1,4 +1,5 @@
 #include "world/road.h"
+#include "world/traffic_light.h"
 
 #include <algorithm>
 
@@ -380,6 +381,10 @@ double Road::get_half_width() const {
 void Road::set_wetness(double p_value) {
 	wetness = Math::clamp(p_value, 0.0, 1.0);
 	for (const WetMaterial &wet : wet_materials) {
+		if (wet.shader.is_valid()) {
+			wet.shader->set_shader_parameter("wetness", wetness);
+			continue;
+		}
 		if (wet.material.is_null()) {
 			continue;
 		}
@@ -389,6 +394,60 @@ void Road::set_wetness(double p_value) {
 		wet.material->set_specular(Math::lerp(0.5, 0.8, wetness));
 	}
 }
+
+const char *ASPHALT_SHADER = R"(
+shader_type spatial;
+// Asphalt, in road space (UV: x m across from the centre line, y m along): the grain, colour
+// drifting along the road, darker polished wheel tracks in each lane, square repair patches and
+// thin cracks. Wet, it darkens and turns to a mirror (the tracks first).
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform float lane_centre = 1.75; // m from the centre line to each lane's middle
+uniform float wetness = 0.0;
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+void fragment() {
+	vec2 uv = UV;
+	float g = texture(grain, uv * 0.25).r;
+	float g2 = texture(grain, uv * 1.3 + vec2(0.3, 0.7)).r;
+	vec3 base = vec3(0.17, 0.17, 0.18) * (0.72 + 0.55 * g) * (0.9 + 0.2 * g2);
+	base *= 0.86 + 0.28 * texture(grain, vec2(uv.x * 0.01, uv.y * 0.0035)).g;
+	// Wheel tracks: two per lane, 0.8 m either side of its middle.
+	float off = abs(abs(uv.x) - lane_centre);
+	float track = smoothstep(0.42, 0.05, abs(off - 0.8)) * (0.6 + 0.4 * texture(grain, vec2(uv.x * 0.4, uv.y * 0.02)).r);
+	base *= 1.0 - 0.3 * track;
+	// Repairs: darker, newer rectangles here and there.
+	vec2 cell = vec2(uv.x / 2.6, uv.y / 11.0);
+	vec2 f = fract(cell);
+	float patch = step(0.92, hash(floor(cell))) * step(0.1, f.x) * step(f.x, 0.9) * step(0.12, f.y) * step(f.y, 0.7);
+	base = mix(base, vec3(0.085, 0.085, 0.095) * (0.85 + 0.3 * g), patch);
+	// Cracks: thin dark lines where the old surface has given way.
+	float c = texture(grain, uv * vec2(0.09, 0.05) + vec2(0.17, 0.41)).r;
+	float crack = (1.0 - smoothstep(0.0, 0.018, abs(c - 0.5))) * smoothstep(0.55, 0.7, texture(grain, uv * 0.012).g) * (1.0 - patch);
+	base *= 1.0 - 0.65 * crack;
+	ALBEDO = base * (1.0 - 0.45 * wetness);
+	ROUGHNESS = mix(0.9 - 0.15 * track, 0.06, wetness * mix(0.85, 1.0, track));
+	SPECULAR = mix(0.45, 0.8, wetness);
+}
+)";
+
+const char *PAINT_SHADER = R"(
+shader_type spatial;
+// Road paint, worn: patchy where the wheels run, scuffed through to the asphalt in places.
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform float wetness = 0.0;
+varying vec3 world_position;
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 xz = world_position.xz;
+	float wear = smoothstep(0.45, 0.8, texture(grain, xz * 0.35).r) * 0.75 + texture(grain, xz * 2.5).g * 0.25;
+	vec3 paint = mix(vec3(0.86, 0.86, 0.82), vec3(0.3, 0.3, 0.31), wear * 0.75);
+	ALBEDO = paint * (1.0 - 0.15 * wetness);
+	ROUGHNESS = mix(0.6, 0.15, wetness * 0.7);
+}
+)";
 
 Ref<StandardMaterial3D> Road::_material(const Color &p_base, const Color &p_variation, double p_roughness, double p_uv_scale, int p_seed) const {
 	Ref<FastNoiseLite> noise;
@@ -436,6 +495,7 @@ void Road::rebuild() {
 	_build_lamps(root);
 	_build_houses(root);
 	_build_bumps(root);
+	_build_traffic_lights(root);
 	_build_signs(root);
 	set_night(night);
 	if (wetness > 0.0) {
@@ -526,10 +586,20 @@ void Road::_build_surfaces(Node3D *p_root) {
 	const Ref<StandardMaterial3D> gravel = _material(Color(0.32, 0.29, 0.25), Color(0.5, 0.46, 0.4), 0.95, 0.5, 23);
 	const Ref<StandardMaterial3D> grass = _material(Color(0.16, 0.25, 0.08), Color(0.3, 0.42, 0.15), 0.95, 0.1, 37);
 	wet_materials.clear();
-	wet_materials.push_back({ asphalt, 0.85, 0.45, 0.88, Color(1, 1, 1) });
-	wet_materials.push_back({ concrete, 0.9, 0.35, 0.75, Color(1, 1, 1) });
-	wet_materials.push_back({ gravel, 0.95, 0.3, 0.4, Color(1, 1, 1) });
-	wet_materials.push_back({ grass, 0.95, 0.15, 0.2, Color(1, 1, 1) });
+	// The asphalt's own shader: wear, wheel tracks, patches and cracks (grain from the same noise).
+	Ref<Shader> asphalt_code;
+	asphalt_code.instantiate();
+	asphalt_code->set_code(ASPHALT_SHADER);
+	Ref<ShaderMaterial> asphalt_shader;
+	asphalt_shader.instantiate();
+	asphalt_shader->set_shader(asphalt_code);
+	asphalt_shader->set_shader_parameter("grain", asphalt->get_texture(BaseMaterial3D::TEXTURE_ALBEDO));
+	asphalt_shader->set_shader_parameter("lane_centre", width * 0.25);
+	paint_grain = asphalt->get_texture(BaseMaterial3D::TEXTURE_ALBEDO);
+	wet_materials.push_back({ Ref<StandardMaterial3D>(), asphalt_shader, 0.85, 0.45, 0.88, Color(1, 1, 1) });
+	wet_materials.push_back({ concrete, Ref<ShaderMaterial>(), 0.9, 0.35, 0.75, Color(1, 1, 1) });
+	wet_materials.push_back({ gravel, Ref<ShaderMaterial>(), 0.95, 0.3, 0.4, Color(1, 1, 1) });
+	wet_materials.push_back({ grass, Ref<ShaderMaterial>(), 0.95, 0.15, 0.2, Color(1, 1, 1) });
 
 	for (const Surface *surface : { &ASPHALT, &CONCRETE, &GRAVEL, &GRASS }) {
 		Ref<SurfaceTool> tool;
@@ -564,7 +634,11 @@ void Road::_build_surfaces(Node3D *p_root) {
 		MeshInstance3D *mesh = memnew(MeshInstance3D);
 		mesh->set_name(String(surface->name).capitalize());
 		mesh->set_mesh(tool->commit());
-		mesh->set_material_override(surface == &ASPHALT ? asphalt : (surface == &CONCRETE ? concrete : (surface == &GRAVEL ? gravel : grass)));
+		if (surface == &ASPHALT) {
+			mesh->set_material_override(asphalt_shader);
+		} else {
+			mesh->set_material_override(surface == &CONCRETE ? concrete : (surface == &GRAVEL ? gravel : grass));
+		}
 		p_root->add_child(mesh);
 
 		StaticBody3D *body = memnew(StaticBody3D);
@@ -620,11 +694,14 @@ void Road::_build_surfaces(Node3D *p_root) {
 			line(i, p.lane_line, CENTRE_LINE_WIDTH);
 		}
 	}
-	Ref<StandardMaterial3D> white;
+	Ref<Shader> paint_code;
+	paint_code.instantiate();
+	paint_code->set_code(PAINT_SHADER);
+	Ref<ShaderMaterial> white;
 	white.instantiate();
-	white->set_albedo(Color(0.85, 0.85, 0.82));
-	white->set_roughness(0.6);
-	wet_materials.push_back({ white, 0.6, 0.15, 0.7, white->get_albedo() });
+	white->set_shader(paint_code);
+	white->set_shader_parameter("grain", paint_grain);
+	wet_materials.push_back({ Ref<StandardMaterial3D>(), white, 0.6, 0.15, 0.7, Color(1, 1, 1) });
 	MeshInstance3D *lines = memnew(MeshInstance3D);
 	lines->set_name("Lines");
 	lines->set_mesh(paint->commit());
@@ -1363,6 +1440,98 @@ Road::Sample Road::_sample_at(double p_distance) const {
 	s.position = samples[a].position.lerp(samples[b].position, t);
 	s.distance = d;
 	return s;
+}
+
+void Road::_build_traffic_lights(Node3D *p_root) {
+	// Village pedestrian crossings with traffic lights: on straight village stretches about every
+	// CROSSING_SPACING m, clear of the speed humps. A zebra across the road, a stop line before it
+	// for each direction and a light on that lane's right; neighbouring crossings out of step.
+	constexpr double CROSSING_SPACING = 350.0;
+	if (zone_list.empty()) {
+		return;
+	}
+	std::vector<double> sites;
+	double next = 120.0;
+	for (const Sample &s : samples) {
+		if (s.kind != KIND_VILLAGE || s.distance < next || s.distance < 60.0 || s.distance > length - 60.0 || _cleared(s.distance)) {
+			continue;
+		}
+		bool fine = true;
+		for (double k = -30.0; k <= 30.0 && fine; k += 5.0) {
+			const Sample &near = samples[_index_at(s.distance + k)];
+			fine = near.kind == KIND_VILLAGE && Math::abs(near.curvature) < 1.0 / 80.0;
+		}
+		for (const double bump : bump_list) {
+			fine = fine && Math::abs(bump - s.distance) > 30.0;
+		}
+		if (fine) {
+			sites.push_back(s.distance);
+			next = s.distance + CROSSING_SPACING;
+		}
+	}
+	if (sites.empty()) {
+		return;
+	}
+	Ref<SurfaceTool> tool;
+	tool.instantiate();
+	tool->begin(Mesh::PRIMITIVE_TRIANGLES);
+	auto stripe = [&](double p_along0, double p_along1, double p_x0, double p_x1) {
+		const Sample a = _sample_at(p_along0), b = _sample_at(p_along1);
+		const Vector3 lift_a = a.up * 0.012, lift_b = b.up * 0.012;
+		const Vector3 p00 = a.position + a.right * p_x0 + lift_a, p01 = a.position + a.right * p_x1 + lift_a;
+		const Vector3 p10 = b.position + b.right * p_x0 + lift_b, p11 = b.position + b.right * p_x1 + lift_b;
+		for (const Vector3 &v : { p00, p10, p01, p01, p10, p11 }) {
+			tool->add_vertex(v);
+		}
+	};
+	int index = 0;
+	for (const double d : sites) {
+		const Sample c = _sample_at(d);
+		// The zebra: 0.5 m stripes across the asphalt, 4 m long.
+		for (double x = -c.half + 0.3; x + 0.5 <= c.half - 0.3; x += 1.0) {
+			stripe(d - 2.0, d + 2.0, x, x + 0.5);
+		}
+		for (int dir = 0; dir < 2; dir++) {
+			const double sign = dir == 0 ? 1.0 : -1.0; // + along the road (right lane), - against it
+			const double stop_d = d - sign * 3.5;
+			const Sample at = _sample_at(stop_d);
+			// The stop line across this direction's lane (right of the centre line as it drives).
+			if (dir == 0) {
+				stripe(stop_d - 0.15, stop_d + 0.15, 0.05, at.half - 0.2);
+			} else {
+				stripe(stop_d - 0.15, stop_d + 0.15, -(at.half - 0.2), -0.05);
+			}
+			// The light on that lane's right, a little before the line, its face to the traffic.
+			const Sample pole_at = _sample_at(d - sign * 4.2);
+			const Vector3 travel = pole_at.forward * sign;
+			// On the pavement just behind the kerb, clear of the shop fronts and awnings.
+			const Vector3 base = pole_at.position + pole_at.right * (sign * (pole_at.half + Math::min(0.55, pole_at.shoulder * 0.5))) + pole_at.up * pole_at.lift;
+			const Vector3 z_axis = -travel.normalized();
+			const Vector3 y_axis(0, 1, 0);
+			const Vector3 x_axis = y_axis.cross(z_axis).normalized();
+			const Transform3D frame(Basis(x_axis, y_axis, x_axis.cross(y_axis)), base);
+			TrafficLight *light = memnew(TrafficLight);
+			light->set_name(vformat("TrafficLight%d", index * 2 + dir));
+			light->set_phase(index * 9.0);
+			const Vector3 lane_middle = at.position + at.right * (sign * at.half * 0.5);
+			light->set_stop(frame.affine_inverse().xform(lane_middle), at.half * 0.5 + 0.3);
+			p_root->add_child(light);
+			light->set_transform(frame);
+		}
+		index++;
+	}
+	Ref<StandardMaterial3D> white;
+	white.instantiate();
+	white->set_albedo(Color(0.88, 0.88, 0.85));
+	white->set_roughness(0.6);
+	wet_materials.push_back({ white, Ref<ShaderMaterial>(), 0.6, 0.15, 0.7, white->get_albedo() });
+	tool->generate_normals();
+	MeshInstance3D *mesh = memnew(MeshInstance3D);
+	mesh->set_name("Crossings");
+	mesh->set_mesh(tool->commit());
+	mesh->set_material_override(white);
+	mesh->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+	p_root->add_child(mesh);
 }
 
 void Road::_build_bumps(Node3D *p_root) {

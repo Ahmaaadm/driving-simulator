@@ -36,35 +36,70 @@ constexpr double LEG_RADIUS = 90.0; // m: road legs this close all shape the gro
 
 const char *GROUND_SHADER = R"(
 shader_type spatial;
-// Grass with natural variation (greener hollows, dry yellow-brown patches, fields), turning
-// to layered rock on steep slopes and high up.
+// Grass in two scales (no visible tiling), lush in the valleys and dry on the open hills, olive
+// and earthy patches, wild flowers close by; triplanar layered rock on steep faces; snow on the
+// high ground (gentle slopes only, a ragged line).
 uniform sampler2D grass_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_texture : source_color, filter_linear_mipmap, repeat_enable;
+uniform float valley_floor = 0.0; // m: the road's mean height
+uniform float snow_line = 320.0; // m above the valley floor
 varying vec3 world_position;
 varying vec3 world_normal;
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 void fragment() {
 	vec2 xz = world_position.xz;
-	vec3 grass = texture(grass_texture, xz * 0.1).rgb;
-	// Large patches: lush, dry and earthy ground, from the same noise at map scale.
+	float above = world_position.y - valley_floor;
+	float dist = length(world_position - CAMERA_POSITION_WORLD);
+	vec3 grass = mix(texture(grass_texture, xz * 0.11).rgb, texture(grass_texture, xz * 0.023 + vec2(0.5)).rgb, 0.45);
 	float macro = texture(grass_texture, xz * 0.0021).g;
 	float macro2 = texture(rock_texture, xz * 0.0013 + vec2(0.37, 0.11)).r;
-	vec3 lush = grass * vec3(0.82, 1.08, 0.8);
-	vec3 dry = grass * vec3(1.45, 1.22, 0.62);
-	vec3 earth = vec3(0.36, 0.3, 0.22) * (0.8 + 0.4 * texture(grass_texture, xz * 0.05).g);
-	vec3 ground = mix(lush, dry, smoothstep(0.42, 0.62, macro));
+	float hue = texture(rock_texture, xz * 0.0007 + vec2(0.13, 0.71)).g;
+	vec3 lush = grass * vec3(0.78, 1.1, 0.72);
+	vec3 dry = grass * vec3(1.5, 1.25, 0.6);
+	vec3 olive = grass * vec3(1.12, 1.08, 0.7);
+	vec3 ground = mix(lush, dry, smoothstep(0.42, 0.62, macro) * smoothstep(-20.0, 40.0, above));
+	ground = mix(ground, olive, smoothstep(0.4, 0.7, hue) * 0.5);
+	// Valleys: darker and greener where the water gathers.
+	float valley = 1.0 - smoothstep(-10.0, 50.0, above);
+	ground = mix(ground, ground * vec3(0.78, 0.96, 0.76), valley * 0.6);
+	vec3 earth = vec3(0.36, 0.29, 0.21) * (0.8 + 0.4 * texture(grass_texture, xz * 0.05).g);
 	ground = mix(ground, earth, smoothstep(0.6, 0.72, macro2) * 0.55);
-	// Rock: bands of strata across the faces.
-	float strata = 0.5 + 0.5 * sin(world_position.y * 1.7 + texture(rock_texture, xz * 0.01).r * 6.0);
-	vec3 rock = texture(rock_texture, vec2(xz.x + xz.y, world_position.y) * 0.06).rgb * mix(0.82, 1.12, strata);
+	// Wild flowers: tiny dots in the grass near the eye.
+	vec2 cell = floor(xz * 3.0);
+	float h = hash(cell);
+	float petal = step(length(fract(xz * 3.0) - 0.5), 0.13) * step(0.982, h) * smoothstep(70.0, 25.0, dist) * (1.0 - smoothstep(0.5, 0.62, macro));
+	float pick = hash(cell + 7.0);
+	vec3 flower = pick > 0.66 ? vec3(0.96, 0.86, 0.28) : (pick > 0.33 ? vec3(0.95, 0.95, 0.92) : vec3(0.66, 0.44, 0.82));
+	ground = mix(ground, flower, petal);
+	// Rock: triplanar (no stretching on cliffs), banded by strata.
+	vec3 n = abs(world_normal);
+	n /= (n.x + n.y + n.z);
+	vec3 r = texture(rock_texture, world_position.zy * 0.06).rgb * n.x + texture(rock_texture, xz * 0.06).rgb * n.y + texture(rock_texture, world_position.xy * 0.06).rgb * n.z;
+	// Strata: broad, soft and broken bands (not a ruled pattern), warm and cool stone.
+	float wobble = texture(rock_texture, xz * 0.004).r * 18.0 + texture(rock_texture, world_position.zy * 0.02).g * 4.0;
+	float strata = 0.5 + 0.5 * sin((world_position.y + wobble) * 0.35);
+	vec3 rock = r * mix(0.88, 1.08, strata);
+	rock = mix(rock * vec3(1.05, 0.98, 0.9), rock * vec3(0.92, 0.96, 1.02), texture(rock_texture, xz * 0.0011).r);
 	float slope = 1.0 - world_normal.y;
-	float amount = smoothstep(0.2, 0.36, slope);
-	amount = max(amount, smoothstep(190.0, 290.0, world_position.y) * 0.55);
-	ALBEDO = mix(ground, rock, amount);
-	ROUGHNESS = 0.95;
+	// Grass and scrub hold on where the slope allows, thinning out toward the cliffs.
+	float hold = texture(grass_texture, xz * 0.03).g;
+	float amount = smoothstep(0.24 + hold * 0.12, 0.42 + hold * 0.12, slope);
+	amount = max(amount, smoothstep(190.0, 290.0, above) * 0.55);
+	vec3 scrub = mix(ground, ground * vec3(0.7, 0.75, 0.6), 0.5);
+	vec3 col = mix(ground, scrub, smoothstep(0.14, 0.3, slope));
+	col = mix(col, rock, amount);
+	// Snow on the heights, settling only where it isn't too steep.
+	float ragged = texture(rock_texture, xz * 0.004).r * 80.0;
+	float snow = smoothstep(snow_line - 40.0 + ragged, snow_line + 30.0 + ragged, above) * smoothstep(0.6, 0.32, slope);
+	col = mix(col, vec3(0.92, 0.94, 0.97), snow);
+	ALBEDO = col;
+	ROUGHNESS = mix(0.95, 0.55, snow);
 }
 )";
 } // namespace
@@ -289,6 +324,7 @@ void RoadTerrain::rebuild() {
 		mean_height += line[i].y;
 	}
 	mean_height /= Math::max(1, main_points);
+	valley_floor = mean_height;
 
 	Ref<FastNoiseLite> noise;
 	noise.instantiate();
@@ -430,6 +466,7 @@ void RoadTerrain::rebuild() {
 	grass->set_shader(shader);
 	grass->set_shader_parameter("grass_texture", texture);
 	grass->set_shader_parameter("rock_texture", rock_texture);
+	grass->set_shader_parameter("valley_floor", valley_floor);
 
 	Node3D *root = memnew(Node3D);
 	root->set_name("Generated");
@@ -459,12 +496,183 @@ void RoadTerrain::rebuild() {
 	body->add_child(collision);
 	root->add_child(body);
 
+	_build_far_range(root, grass);
 	_build_trees(root);
 }
 
+void RoadTerrain::_build_far_range(Node3D *p_root, const Ref<Material> &p_material) {
+	// Mountains all round beyond the map's edge, so the horizon is never flat: a ring that starts
+	// at the ground's own edge height and climbs to ranges 500-900 m high, snow-capped (the same
+	// ground material), fading into the haze.
+	Ref<FastNoiseLite> range;
+	range.instantiate();
+	range->set_seed(seed + 11);
+	range->set_frequency(0.0009);
+	range->set_fractal_octaves(5);
+	range->set_fractal_type(FastNoiseLite::FRACTAL_RIDGED);
+	const double half = size * 0.5 - cell * 0.5;
+	constexpr int AROUND = 360;
+	const double rings[] = { 0.0, 60.0, 200.0, 450.0, 800.0, 1300.0, 2000.0, 2900.0, 4000.0 };
+	constexpr int RINGS = int(sizeof(rings) / sizeof(rings[0]));
+	PackedVector3Array vertices;
+	PackedInt32Array indices;
+	for (int a = 0; a <= AROUND; a++) {
+		const double angle = Math::TAU * a / AROUND;
+		const Vector2 dir(Math::cos(angle), Math::sin(angle));
+		const double to_edge = half / Math::max(Math::abs(dir.x), Math::abs(dir.y)); // out to the square's edge
+		const Vector2 edge = dir * to_edge;
+		const double edge_height = get_height(edge.x, edge.y);
+		for (int r = 0; r < RINGS; r++) {
+			const Vector2 p = edge + dir * rings[r];
+			const double t = Math::smoothstep(0.0, 1.0, rings[r] / 2200.0);
+			const double ridge = range->get_noise_2d(p.x, p.y) * 0.5 + 0.5;
+			const double height = edge_height - (r == 0 ? 0.3 : 0.0) + t * (250.0 + 650.0 * ridge);
+			vertices.push_back(Vector3(p.x, height, p.y));
+		}
+	}
+	for (int a = 0; a < AROUND; a++) {
+		for (int r = 0; r < RINGS - 1; r++) {
+			const int i = a * RINGS + r, j = (a + 1) * RINGS + r;
+			indices.append_array(PackedInt32Array({ i, j, i + 1, i + 1, j, j + 1 }));
+		}
+	}
+	Ref<SurfaceTool> tool;
+	tool.instantiate();
+	tool->begin(Mesh::PRIMITIVE_TRIANGLES);
+	for (const int index : indices) {
+		tool->add_vertex(vertices[index]);
+	}
+	tool->generate_normals();
+	MeshInstance3D *mesh = memnew(MeshInstance3D);
+	mesh->set_name("FarRange");
+	mesh->set_mesh(tool->commit());
+	mesh->set_material_override(p_material);
+	mesh->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+	p_root->add_child(mesh);
+}
+
+namespace {
+// Vegetation meshes, built once: vertex colours carry the shading (darker inside, lighter tips),
+// the instance colour the species' and the tree's own tint.
+Ref<ArrayMesh> make_conifer(double p_radius, double p_height, int p_tiers, uint32_t p_seed) {
+	// A pine / fir: drooping tiers of jagged branches up a trunk.
+	Ref<SurfaceTool> tool;
+	tool.instantiate();
+	tool->begin(Mesh::PRIMITIVE_TRIANGLES);
+	uint32_t state = p_seed;
+	auto rnd = [&]() { state = state * 1664525u + 1013904223u; return double(state >> 8) / double(1u << 24); };
+	constexpr int SIDES = 11;
+	for (int tier = 0; tier < p_tiers; tier++) {
+		const double f = double(tier) / p_tiers;
+		const double base = p_height * (0.18 + 0.68 * f);
+		const double top = base + p_height * (0.42 - 0.12 * f);
+		const double radius = p_radius * (1.0 - 0.78 * f);
+		const Color inner(0.55, 0.6, 0.55), tip(1.08, 1.12, 1.0);
+		for (int k = 0; k < SIDES; k++) {
+			const double a0 = Math::TAU * k / SIDES, a1 = Math::TAU * (k + 1) / SIDES;
+			const double r0 = radius * (0.8 + 0.4 * rnd()), r1 = radius * (0.8 + 0.4 * rnd());
+			const double droop = -0.12 * radius;
+			const Vector3 p0(Math::cos(a0) * r0, base + droop, Math::sin(a0) * r0);
+			const Vector3 p1(Math::cos(a1) * r1, base + droop, Math::sin(a1) * r1);
+			const Vector3 apex(0, top, 0), hub(0, base + 0.15 * radius, 0);
+			tool->set_color(tip);
+			tool->add_vertex(p0);
+			tool->set_color(inner);
+			tool->add_vertex(apex);
+			tool->set_color(tip);
+			tool->add_vertex(p1);
+			// The underside, darker.
+			tool->set_color(inner * 0.7);
+			tool->add_vertex(p1);
+			tool->add_vertex(hub);
+			tool->add_vertex(p0);
+		}
+	}
+	tool->generate_normals();
+	return tool->commit();
+}
+
+Ref<ArrayMesh> make_blobs(int p_count, double p_spread, double p_lift, uint32_t p_seed) {
+	// A leafy crown or a bush: a cluster of lumpy spheres, shaded darker underneath.
+	Ref<SurfaceTool> tool;
+	tool.instantiate();
+	tool->begin(Mesh::PRIMITIVE_TRIANGLES);
+	uint32_t state = p_seed;
+	auto rnd = [&]() { state = state * 1664525u + 1013904223u; return double(state >> 8) / double(1u << 24); };
+	constexpr int RINGS = 5, SEGMENTS = 8;
+	for (int b = 0; b < p_count; b++) {
+		const double angle = Math::TAU * b / Math::max(1, p_count) + rnd();
+		const Vector3 centre = b == 0 ? Vector3(0, p_lift, 0) : Vector3(Math::cos(angle) * p_spread, p_lift + (rnd() - 0.4) * p_spread, Math::sin(angle) * p_spread);
+		const double radius = b == 0 ? 1.0 : 0.55 + 0.35 * rnd();
+		auto point = [&](int ring, int seg) {
+			const double v = Math::PI * ring / RINGS, u = Math::TAU * seg / SEGMENTS;
+			const double lump = 1.0 + 0.16 * Math::sin(u * 3.0 + b) * Math::sin(v * 2.0);
+			return centre + Vector3(Math::sin(v) * Math::cos(u), Math::cos(v) * 0.85, Math::sin(v) * Math::sin(u)) * radius * lump;
+		};
+		for (int ring = 0; ring < RINGS; ring++) {
+			for (int seg = 0; seg < SEGMENTS; seg++) {
+				const Vector3 q[4] = { point(ring, seg), point(ring, seg + 1), point(ring + 1, seg + 1), point(ring + 1, seg) };
+				const int order[6] = { 0, 1, 2, 0, 2, 3 };
+				for (const int o : order) {
+					const double up = (q[o].y - centre.y) / radius; // -1 underside .. 1 top
+					tool->set_color(Color(1, 1, 1) * float(0.62 + 0.45 * (up * 0.5 + 0.5)));
+					tool->add_vertex(q[o]);
+				}
+			}
+		}
+	}
+	tool->generate_normals();
+	return tool->commit();
+}
+
+Ref<ArrayMesh> make_tuft() {
+	// A clump of grass: thin blades leaning out from a point, pale tips.
+	Ref<SurfaceTool> tool;
+	tool.instantiate();
+	tool->begin(Mesh::PRIMITIVE_TRIANGLES);
+	constexpr int BLADES = 7;
+	for (int k = 0; k < BLADES; k++) {
+		const double a = Math::TAU * k / BLADES;
+		const Vector3 out(Math::cos(a), 0, Math::sin(a));
+		const Vector3 side(-out.z, 0, out.x);
+		const double h = 0.35 + 0.25 * ((k * 37) % 7) / 7.0;
+		tool->set_color(Color(0.55, 0.6, 0.45));
+		tool->add_vertex(side * 0.03);
+		tool->set_color(Color(1.15, 1.1, 0.85));
+		tool->add_vertex(out * 0.22 + Vector3(0, h, 0));
+		tool->set_color(Color(0.55, 0.6, 0.45));
+		tool->add_vertex(-side * 0.03);
+	}
+	tool->generate_normals();
+	return tool->commit();
+}
+
+const char *FOLIAGE_SHADER = R"(
+shader_type spatial;
+render_mode cull_disabled;
+// Leaves and needles: the vertex colour's shading times the tree's tint; they sway in the wind
+// (more at the top, each tree on its own beat).
+uniform float sway = 1.0;
+uniform float roughness_value = 0.85;
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float t = TIME * 1.3 + origin.x * 0.05 + origin.z * 0.07;
+	float h = max(VERTEX.y, 0.0);
+	VERTEX.x += sin(t) * 0.018 * h * sway;
+	VERTEX.z += cos(t * 0.83) * 0.013 * h * sway;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = roughness_value;
+	BACKLIGHT = COLOR.rgb * 0.25;
+}
+)";
+} // namespace
+
 void RoadTerrain::_build_trees(Node3D *p_root) {
-	// Vegetation by altitude and ground: leafy trees in the valleys, pines higher up, bushes
-	// along the roads and in clearings, boulders on the mountainsides. Woods come in patches.
+	// Vegetation by altitude and ground: oaks and birches in the valleys, pines and firs higher
+	// up, bushes along the roads and in clearings, grass tufts and stones on the verges, boulders
+	// on the mountainsides. Woods come in patches; every tree has its own size, tint and lean.
 	Ref<RandomNumberGenerator> random;
 	random.instantiate();
 	random->set_seed(seed);
@@ -479,7 +687,7 @@ void RoadTerrain::_build_trees(Node3D *p_root) {
 		Transform3D transform;
 		Color color;
 	};
-	std::vector<Instance> trunks, cones, broad_crowns, bushes, rocks;
+	std::vector<Instance> trunks, birch_trunks, pines, firs, oaks, birches, bushes, tufts, stones, rocks;
 	StaticBody3D *solid = memnew(StaticBody3D);
 	solid->set_name("TreeBodies");
 	solid->set_meta("surface", "wood");
@@ -487,11 +695,15 @@ void RoadTerrain::_build_trees(Node3D *p_root) {
 	trunk_shape.instantiate();
 	trunk_shape->set_radius(0.3);
 	trunk_shape->set_height(4.0);
-	auto spin = [&](double p_scale) { return Basis(Vector3(0, 1, 0), random->randf_range(0.0, Math::TAU)).scaled(Vector3(p_scale, p_scale, p_scale)); };
-	auto green = [&](double p_base_r, double p_base_g, double p_base_b) {
-		const double v = random->randf_range(0.75, 1.2);
-		return Color(p_base_r * v * random->randf_range(0.85, 1.15), p_base_g * v, p_base_b * v * random->randf_range(0.8, 1.2));
+	// Upright, turned at random, leaning a few degrees.
+	auto stand = [&](double p_scale, double p_lean) {
+		return Basis::from_euler(Vector3(random->randf_range(-p_lean, p_lean), random->randf_range(0.0, Math::TAU), random->randf_range(-p_lean, p_lean))).scaled(Vector3(p_scale, p_scale, p_scale));
 	};
+	auto tint = [&](double p_r, double p_g, double p_b) {
+		const double v = random->randf_range(0.78, 1.18);
+		return Color(p_r * v * random->randf_range(0.88, 1.12), p_g * v, p_b * v * random->randf_range(0.85, 1.15));
+	};
+	const double lean = Math::deg_to_rad(4.0);
 
 	int trees = 0;
 	int attempts = 0;
@@ -508,28 +720,35 @@ void RoadTerrain::_build_trees(Node3D *p_root) {
 		if (steep > 0.73) {
 			continue; // rock faces
 		}
-		// Woods: dense in patches, scattered elsewhere; denser along the road's own valley.
+		const double above = ground - valley_floor;
+		if (above > 300.0 + random->randf() * 60.0) {
+			continue; // the tree line
+		}
 		const double patch = woods->get_noise_2d(x, z) * 0.5 + 0.5;
 		if (random->randf() > Math::lerp(0.22, 1.0, Math::smoothstep(0.35, 0.6, patch))) {
 			continue;
 		}
 		trees++;
-		const double scale = random->randf_range(0.75, 1.45);
-		const double pine_share = Math::clamp((ground - 40.0) / 140.0, 0.2, 0.92);
-		if (random->randf() < pine_share) {
-			// A pine: trunk and two stacked cones.
-			trunks.push_back({ Transform3D(spin(scale), Vector3(x, ground + 1.5 * scale, z)), Color(0.32, 0.23, 0.16) });
-			const Color needles = green(0.09, 0.2, 0.1);
-			const Basis b = spin(scale);
-			cones.push_back({ Transform3D(b, Vector3(x, ground + 5.2 * scale, z)), needles });
-			cones.push_back({ Transform3D(b.scaled(Vector3(0.72, 0.62, 0.72)), Vector3(x, ground + 8.4 * scale, z)), needles });
+		const double scale = random->randf_range(0.7, 1.5);
+		const Vector3 at(x, ground - 0.1, z);
+		const double conifer_share = Math::clamp((above + 20.0) / 160.0, 0.2, 0.95);
+		const double pick = random->randf();
+		if (pick < conifer_share) {
+			const bool fir = random->randf() < 0.35;
+			const Basis b = stand(scale * (fir ? 1.1 : 1.0), lean);
+			trunks.push_back({ Transform3D(b, at), Color(0.3, 0.22, 0.15) });
+			(fir ? firs : pines).push_back({ Transform3D(b, at), fir ? tint(0.07, 0.17, 0.1) : tint(0.1, 0.21, 0.1) });
+		} else if (random->randf() < 0.22) {
+			// A birch: pale trunk, a light airy crown.
+			const Basis b = stand(scale * 0.9, lean * 1.5);
+			birch_trunks.push_back({ Transform3D(b.scaled(Vector3(0.7, 1.5, 0.7)), at), Color(0.85, 0.83, 0.78) });
+			birches.push_back({ Transform3D(b.scaled(Vector3(1.4, 2.0, 1.4)), at + b.xform(Vector3(0, 3.0, 0))), tint(0.32, 0.45, 0.16) });
 		} else {
-			// A leafy tree: shorter trunk, a broad round crown (two lumps).
-			trunks.push_back({ Transform3D(spin(scale * 0.9), Vector3(x, ground + 1.35 * scale, z)), Color(0.36, 0.27, 0.19) });
-			const Color leaves = random->randf() < 0.25 ? green(0.36, 0.42, 0.16) : green(0.17, 0.33, 0.12);
-			const Basis crown = Basis(Vector3(0, 1, 0), random->randf_range(0.0, Math::TAU)).scaled(Vector3(2.6, 2.1, 2.6) * scale);
-			broad_crowns.push_back({ Transform3D(crown, Vector3(x, ground + 4.6 * scale, z)), leaves });
-			broad_crowns.push_back({ Transform3D(crown.scaled(Vector3(0.7, 0.7, 0.7)), Vector3(x + 1.2 * scale, ground + 5.6 * scale, z - 0.6 * scale)), leaves.lightened(0.06) });
+			// An oak: a thick trunk and a broad lumpy crown, sometimes autumn-tinged.
+			const Basis b = stand(scale, lean);
+			trunks.push_back({ Transform3D(b.scaled(Vector3(1.4, 1.1, 1.4)), at), Color(0.34, 0.26, 0.18) });
+			const Color leaves = random->randf() < 0.18 ? tint(0.42, 0.4, 0.13) : tint(0.16, 0.31, 0.11);
+			oaks.push_back({ Transform3D(b.scaled(Vector3(2.4, 2.0, 2.4)), at + b.xform(Vector3(0, 2.6, 0))), leaves });
 		}
 		if (near.distance < near.outer + tree_collision_distance) {
 			CollisionShape3D *collision = memnew(CollisionShape3D);
@@ -547,10 +766,28 @@ void RoadTerrain::_build_trees(Node3D *p_root) {
 		if (near.distance < clear || _in_flat(x, z, 2.0) || (near.distance > clear + 60.0 && random->randf() < 0.6)) {
 			continue;
 		}
-		const double ground = get_height(x, z);
 		const double s = random->randf_range(0.5, 1.4);
-		const Basis b = Basis(Vector3(0, 1, 0), random->randf_range(0.0, Math::TAU)).scaled(Vector3(1.3, 0.85, 1.1) * s);
-		bushes.push_back({ Transform3D(b, Vector3(x, ground + 0.45 * s, z)), green(0.2, 0.32, 0.12) });
+		bushes.push_back({ Transform3D(stand(s, lean).scaled(Vector3(1.2, 0.8, 1.1)), Vector3(x, get_height(x, z) - 0.15, z)), tint(0.2, 0.32, 0.12) });
+	}
+	// The verges: grass tufts and stones from just off the road out to the field.
+	for (int i = 0; i < int(tree_count * 4); i++) {
+		const double x = random->randf_range(-half, half);
+		const double z = random->randf_range(-half, half);
+		const Nearest near = _nearest(x, z);
+		const double clear = near.outer + near.flat + 0.4;
+		if (near.distance < clear || near.distance > clear + 14.0 || _in_flat(x, z, 1.0)) {
+			continue;
+		}
+		const double ground = get_height(x, z);
+		if (random->randf() < 0.9) {
+			const double s = random->randf_range(0.7, 1.5);
+			tufts.push_back({ Transform3D(stand(s, lean * 2.0), Vector3(x, ground - 0.02, z)), random->randf() < 0.3 ? tint(0.42, 0.4, 0.2) : tint(0.25, 0.36, 0.14) });
+		} else {
+			const double s = random->randf_range(0.12, 0.45);
+			const Basis b = Basis::from_euler(Vector3(random->randf_range(-0.5, 0.5), random->randf_range(0.0, Math::TAU), random->randf_range(-0.5, 0.5))).scaled(Vector3(random->randf_range(1.0, 1.6), random->randf_range(0.5, 0.9), random->randf_range(0.9, 1.4)) * s);
+			const double g = random->randf_range(0.3, 0.45);
+			stones.push_back({ Transform3D(b, Vector3(x, ground + 0.05 * s, z)), Color(g, g * 0.96, g * 0.9) });
+		}
 	}
 	// Boulders: on the mountain, more where it is steep and high.
 	for (int i = 0; i < int(tree_count * 0.6); i++) {
@@ -571,14 +808,18 @@ void RoadTerrain::_build_trees(Node3D *p_root) {
 	}
 	p_root->add_child(solid);
 
+	Ref<Shader> foliage_shader;
+	foliage_shader.instantiate();
+	foliage_shader->set_code(FOLIAGE_SHADER);
 	// Drawn in tiles, each only out to `p_range` m (beyond that the haze hides it anyway), so
 	// the GPU never handles the whole map's vegetation at once.
 	constexpr double TILE = 500.0;
-	auto forest = [&](const char *p_name, const Ref<Mesh> &p_mesh, double p_roughness, const std::vector<Instance> &p_instances, double p_range, bool p_shadows) {
-		Ref<StandardMaterial3D> material;
+	auto forest = [&](const char *p_name, const Ref<Mesh> &p_mesh, double p_roughness, const std::vector<Instance> &p_instances, double p_range, bool p_shadows, double p_sway) {
+		Ref<ShaderMaterial> material;
 		material.instantiate();
-		material->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-		material->set_roughness(p_roughness);
+		material->set_shader(foliage_shader);
+		material->set_shader_parameter("sway", p_sway);
+		material->set_shader_parameter("roughness_value", p_roughness);
 		HashMap<Vector2i, std::vector<int>> tiles;
 		for (int i = 0; i < int(p_instances.size()); i++) {
 			const Vector3 o = p_instances[i].transform.origin;
@@ -615,33 +856,38 @@ void RoadTerrain::_build_trees(Node3D *p_root) {
 	};
 	Ref<CylinderMesh> trunk;
 	trunk.instantiate();
-	trunk->set_top_radius(0.15);
-	trunk->set_bottom_radius(0.25);
-	trunk->set_height(3.0);
+	trunk->set_top_radius(0.12);
+	trunk->set_bottom_radius(0.24);
+	trunk->set_height(4.0);
 	trunk->set_radial_segments(7);
-	Ref<CylinderMesh> cone;
-	cone.instantiate();
-	cone->set_top_radius(0.0);
-	cone->set_bottom_radius(2.3);
-	cone->set_height(6.5);
-	cone->set_radial_segments(9);
-	Ref<SphereMesh> crown;
-	crown.instantiate();
-	crown->set_radius(1.0);
-	crown->set_height(2.0);
-	crown->set_radial_segments(8);
-	crown->set_rings(5);
+	Ref<ArrayMesh> trunk_mesh;
+	trunk_mesh.instantiate();
+	{
+		// Standing on the ground (the cylinder's origin is its middle).
+		Array arrays = trunk->get_mesh_arrays();
+		PackedVector3Array v = arrays[Mesh::ARRAY_VERTEX];
+		for (int i = 0; i < v.size(); i++) {
+			v.set(i, v[i] + Vector3(0, 2.0, 0));
+		}
+		arrays[Mesh::ARRAY_VERTEX] = v;
+		trunk_mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+	}
 	Ref<SphereMesh> boulder;
 	boulder.instantiate();
 	boulder->set_radius(1.0);
 	boulder->set_height(2.0);
 	boulder->set_radial_segments(6);
 	boulder->set_rings(4);
-	forest("Trunks", trunk, 0.9, trunks, 900.0, false);
-	forest("Pines", cone, 0.85, cones, 1400.0, true);
-	forest("LeafyCrowns", crown, 0.8, broad_crowns, 1400.0, true);
-	forest("Bushes", crown, 0.85, bushes, 450.0, false);
-	forest("Boulders", boulder, 0.95, rocks, 900.0, false);
+	forest("Trunks", trunk_mesh, 0.9, trunks, 900.0, false, 0.15);
+	forest("BirchTrunks", trunk_mesh, 0.8, birch_trunks, 700.0, false, 0.3);
+	forest("Pines", make_conifer(2.4, 10.0, 4, 3u), 0.85, pines, 1400.0, true, 0.6);
+	forest("Firs", make_conifer(1.7, 12.0, 5, 9u), 0.85, firs, 1400.0, true, 0.5);
+	forest("Oaks", make_blobs(6, 1.0, 0.0, 5u), 0.8, oaks, 1400.0, true, 1.0);
+	forest("Birches", make_blobs(4, 0.7, 0.0, 17u), 0.75, birches, 1000.0, true, 1.3);
+	forest("Bushes", make_blobs(3, 0.6, 0.35, 23u), 0.85, bushes, 450.0, false, 0.8);
+	forest("GrassTufts", make_tuft(), 0.9, tufts, 110.0, false, 2.0);
+	forest("Stones", boulder, 0.95, stones, 160.0, false, 0.0);
+	forest("Boulders", boulder, 0.95, rocks, 900.0, false, 0.0);
 }
 
 void RoadTerrain::_bind_methods() {

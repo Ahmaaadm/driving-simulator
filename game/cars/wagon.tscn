@@ -234,14 +234,14 @@ fov = 12.0
 
 [node name="MirrorLeftCut" type="PartCutter" parent="."]
 parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/root/GLTF_SceneRootNode/Door_FL_9/Object_33")])
-cut_box = AABB(0.84, 0.92, 0.45, 0.14, 0.28, 0.35)
+cut_box = AABB(0.758, 0.975, 0.428, 0.157, 0.09, 0.009)
 
 [node name="CarMirror" type="CarMirror" parent="MirrorLeftCut"]
 fov = 18.0
 
 [node name="MirrorRightCut" type="PartCutter" parent="."]
 parts = Array[NodePath]([NodePath("../Model/Sketchfab_model/root/GLTF_SceneRootNode/Door_FR_8/Object_29")])
-cut_box = AABB(-0.98, 0.92, 0.45, 0.14, 0.28, 0.35)
+cut_box = AABB(-0.915, 0.975, 0.428, 0.157, 0.09, 0.009)
 
 [node name="CarMirror" type="CarMirror" parent="MirrorRightCut"]
 fov = 18.0
@@ -455,6 +455,7 @@ suspension_max_force = 14000.0
 model = NodePath("../../Model")
 hub = Vector3(0.69, 0.309, 1.252)
 search_radius = 0.2
+straighten = true
 
 [node name="FR" type="VehicleWheel3D" parent="."]
 position = Vector3(-0.69, 0.43, 1.252)
@@ -469,6 +470,7 @@ suspension_max_force = 14000.0
 model = NodePath("../../Model")
 hub = Vector3(-0.69, 0.309, 1.252)
 search_radius = 0.2
+straighten = true
 
 [node name="RL" type="VehicleWheel3D" parent="."]
 position = Vector3(0.69, 0.43, -1.2727)
@@ -481,6 +483,7 @@ suspension_max_force = 14000.0
 model = NodePath("../../Model")
 hub = Vector3(0.69, 0.309, -1.2727)
 search_radius = 0.2
+straighten = true
 
 [node name="RR" type="VehicleWheel3D" parent="."]
 position = Vector3(-0.69, 0.43, -1.2727)
@@ -493,5 +496,6 @@ suspension_max_force = 14000.0
 model = NodePath("../../Model")
 hub = Vector3(-0.69, 0.309, -1.2727)
 search_radius = 0.2
+straighten = true
 
 [editable path="Model"]
